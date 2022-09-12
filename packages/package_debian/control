@@ -1,0 +1,10 @@
+Source: tr181-pcp
+Section: devel
+Priority: optional
+Maintainer: boris.vanhoof <boris.vanhoof@softathome.com>
+
+Package: tr181-pcp
+Architecture: amd64
+Depends: ${shlibs:Depends}
+Description: Port control protocol
+ 

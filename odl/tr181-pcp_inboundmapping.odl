@@ -1,0 +1,200 @@
+%define {
+    select PCP.Client.Server {
+        /**
+         * Inbound Mapping table.
+         *
+         * This table contains all Inbound Mappings requested by this PCP Client on this PCP Server.
+         * Such a mapping is created by a PCP request with OpCode MAP, as described in [Section 11/RFC6887].
+         *
+         * These requests can be issued from internal device applications, from static configuration or from other LAN device applications via interworking functions such as UPnP IGD or PCP proxies.
+         * The Origin parameter indicates which mechanism requested the mapping.
+         *
+         * For non-Static mappings (here Static refers to the mechanism that created the mapping, not to the Lifetime), the Controller MAY modify the Enable parameter but MUST NOT modify any other parameters in the mapping or its sub-objects.
+         * @version 1.0
+         */
+        object InboundMapping[] {
+            counted with InboundMappingNumberOfEntries;
+
+            /**
+             * A non-volatile unique key used to reference this instance.
+             * @version 1.0
+             */
+            %persistent %unique %key string Alias {
+                on action validate call check_maximum_length 64;
+            }
+
+            /**
+             * Enables or disables this InboundMapping instance.
+             * @version 1.0
+             */
+            bool Enable = false;
+
+            /**
+             * The status of this entry. 
+             * Enumeration of: Disabled, Enabled, Error_PCPErrorCodeReceived, Error.
+             * @version 1.0
+             */
+            %read-only string Status = "Disabled";
+
+            /**
+             * Provides the PCP error code when Status is Error_PCPErrorCodeReceived.
+             * Error code values are defined in [Section 7.4/RFC6887].
+             * @version 1.0
+             */
+            %read-only uint32 ErrorCode = 0;
+
+            /**
+             * Mechanism via which the mapping was requested. 
+             * Enumeration of:
+             *   Internal (Requested via internal device application)
+             *   UPnP_IWF (Requested via UPnP IGD interworking function)
+             *   PCP_Proxy (Requested via PCP proxy)
+             *   Static (Requested via static configuration, i.e. created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
+             * @version 1.0
+             */
+            %read-only string Origin = "Internal";
+
+            /**
+             * Determines the time to live, in seconds, of this Inbound Mapping lease, i.e. the remaining time before this port mapping expires.
+             * A value of 0 means that the port mapping is permanent (referred to as a static mapping in [RFC6887]).
+             * @version 1.0
+             */
+            uint32 Lifetime = 0;
+
+            /**
+             * The external IPv4 or IPv6 Address that the PCP-controlled device will listen on for incoming packets to be forwarded to the PCP Client.
+             * This is useful for refreshing an Inbound Mapping, especially after the PCP Server loses state.
+             * If the PCP client does not know the external address, or does not have a preference, it MUST use an empty string.
+             * @version 1.0
+             */
+            string SuggestedExternalIPAddress = "" {
+                on action validate call check_maximum_length 45;
+            }
+
+            /**
+             * The external port (or the first port of a range of external ports) that the PCP-controlled device will listen on for incoming packets.
+             * Those inbound packets will be forwarded to InternalPort. If the PCP client does not know the external port, or does not have a preference, it MUST use 0.
+             * This is useful for refreshing an Inbound Mapping, especially after the PCP Server loses state.
+             * If the PCP Client does not know the external port, or does not have a preference, it MUST use 0.
+             * @version 1.0
+             */
+            uint32 SuggestedExternalPort = 0;
+
+            /**
+             * Indicates the last port of the external port range that starts with SuggestedExternalPort.
+             * If an external port range is specified, then the behavior described for SuggestedExternalPort applies to all ports within the range.
+             * A value of zero (0) indicates that no external port range is specified, i.e. that the range consists only of SuggestedExternalPort.
+             * If SuggestedExternalPort is zero (wildcard), the value of SuggestedExternalPortEndRange MUST be ignored.
+             * If specified, the value of this parameter MUST be zero or be greater than or equal to the value of SuggestedExternalPort.
+             * @version 1.0
+             */
+            uint32 SuggestedExternalPortEndRange = 0;
+
+            /**
+             * The port on this PCP Client's WANInterface that the PCP-controlled device forwards incoming packets to.
+             * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with ProtocolNumber, ThirdPartyAddress) doesn't conflict with any existing entries.
+             * @version 1.0
+             */
+            uint32 InternalPort = 0;
+
+            /**
+             * The protocol number of the InboundMapping. Values are taken from [IANA-protocolnumbers].
+             * The value -1 means all protocols.
+             * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ThirdPartyAddress) doesn't conflict with any existing entries.
+             * @version 1.0
+             */
+            int32 ProtocolNumber = -1;
+
+            /**
+             * Under certain conditions, the PCP Client can create a PCP mapping on behalf of another device, by using the THIRD_PARTY option, as specified in [Section 7.3/RFC6887].
+             * In that case, ThirdPartyAddress is the IP address of the device for which the PCP operation is requested.
+             * For non-third-party mappings, ThirdPartyAddress SHOULD be an empty string.
+             * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber) doesn't conflict with any existing entries.
+             * @version 1.0
+             */
+            string ThirdPartyAddress = "" {
+                on action validate call check_maximum_length 45;
+            }
+
+            /**
+             * User-readable description of this InboundMapping.
+             * @version 1.0
+             */
+            string Description = "" {
+                on action validate call check_maximum_length 256;
+            }
+
+            /**
+             * The external IPAddress returned by the PCP Server.
+             * The IP address that the PCP-controlled device is listening on for incoming packets to a corresponding PCP Client.
+             * @version 1.0
+             */
+            %read-only string AssignedExternalIPAddress = "";
+
+            /**
+             * The external port returned by the PCP Server.
+             * The external port (or the first port of a range of external ports) that the PCP-controlled device is listening on for incoming packets to a corresponding InternalPort.
+             * Inbound packets to this external port on the External interface of the PCP-controlled device is forwarded to the on the InternalPort.
+             * @version 1.0
+             */
+            %read-only uint32 AssignedExternalPort = 0;
+
+            /**
+             * Indicates the last port of the external port range that starts with AssignedExternalPort.
+             * If an external port range is specified, then the behavior described for AssignedExternalPort applies to all ports within the range.
+             * A value of zero (0) indicates that no external port range is specified, i.e. that the range consists only of AssignedExternalPort.
+             * @version 1.0
+             */
+            %read-only uint32 AssignedExternalPortEndRange = 0;
+
+            /**
+             * Filter table.
+             * This table contains all Filters restricting this Inbound Mapping, as defined in [RFC6887].
+             * @version 1.0
+             */
+            object Filter[] {
+                counted with FilterNumberOfEntries;
+
+                /**
+                 * A non-volatile unique key used to reference this instance.
+                 * @version 1.0
+                 */
+                %persistent %unique %key string Alias {
+                    on action validate call check_maximum_length 64;
+                }
+
+                /**
+                 * Permitted remote peer IP address for this filter.
+                 * @version 1.0
+                 */
+                string RemoteHostIPAddress = "" {
+                    on action validate call check_maximum_length 45;
+                }
+
+                /**
+                 * Indicates how many bits of RemoteHostIPAddress are relevant for this filter.
+                 * @version 1.0
+                 */
+                uint32 PrefixLength = 128;
+
+                /**
+                 * Permitted remote peer port number for this filter.
+                 * The value 0 indicates all ports.
+                 * @version 1.0
+                 */
+                uint32 RemotePort = 0;
+
+                /**
+                 * Indicates the last port of the remote port range that starts with RemotePort.
+                 * If an external port range is specified, then the behavior described for RemotePort applies to all ports within the range.
+                 * A value of zero (0) indicates that no remote port range is specified, i.e. that the range consists only of RemotePort.
+                 * @version 1.0
+                 */
+                uint32 RemotePortEndRange = 0;
+            }
+        }
+    }
+}
+
+%populate { 
+}

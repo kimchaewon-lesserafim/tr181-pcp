@@ -1,0 +1,31 @@
+%define {
+    /**
+     * Properties for Port Control Protocol (PCP) [RFC6887].
+     * @version 1.0
+     */
+    object PCP {
+        /**
+         * Comma-separated list of unsigned integers (value 0 to 65535).
+         * Each list item denotes a PCP version supported by the PCP Client. Currently known versions are 0, 1 and 2.
+         * @version 1.0
+         */
+        %read-only csv_string SupportedVersions = "0";
+
+        /**
+         * This is the version to be used in the first exchange with a new PCP Server.
+         * @version 1.0
+         */
+        uint32 PreferredVersion = 0;
+
+        /**
+         * Comma-separated list of unsigned integers (value 0 to 254). The list of the PCP Options supported by the PCP Client.
+         * @version 1.0
+         */
+        %read-only csv_string OptionList = "";
+    }
+}
+
+include "tr181-pcp_client.odl";
+
+%populate { 
+}

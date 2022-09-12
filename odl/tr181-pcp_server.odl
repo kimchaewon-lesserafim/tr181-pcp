@@ -1,0 +1,125 @@
+%define {
+    select PCP.Client {
+        /**
+         * This table contains the PCP Servers to be used by the PCP Client.
+         * Entries are either statically configured or automatically created via DHCP options OPTION_V4_PCP_SERVER and OPTION_V6_PCP_SERVER, as per [RFC7291].
+         * Each OPTION_V4_PCP_SERVER or OPTION_V6_PCP_SERVER option corresponds to a Server instance.
+         * If an option returns multiple addresses then that Server instance has multiple addresses.
+         * @version 1.0
+         */
+        object Server[] {
+            counted with ServerNumberOfEntries;
+
+            /**
+             * A non-volatile unique key used to reference this instance.
+             * @version 1.0
+             */
+            %persistent %unique %key string Alias {
+                on action validate call check_maximum_length 64;
+            }
+
+            /**
+             * Enables or disables this PCP Server.
+             * @version 1.0
+             */
+            bool Enable = true;
+
+            /**
+             * The status of the PCP Server. 
+             * Enumeration of: Disabled, Enabled, Connecting, Error_Timeout, Error_HostNameNotResolved, Error_NetworkFailure, Error_NotAuthorized, Error_Unsupported, Error.
+             * @version 1.0
+             */
+            %read-only string Status = "Disabled";
+
+            /**
+             * Method used to assign ServerNameOrAddress and create this table entry.
+             * Enumeration of:
+             *   DHCPv4 (ServerNameOrAddress is an IPv4 address that was received via OPTION_V4_PCP_SERVER)
+             *   DHCPv6 (ServerNameOrAddress is an IPv6 address that was received via OPTION_V6_PCP_SERVER)
+             *   Static (ServerNameOrAddress is an FQDN, IPv4 address or IPv6 address that was created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
+             * @version 1.0
+             */
+            %read-only string Origin = "Static";
+
+            /**
+             * The FQDN or IP address of the PCP Server, assigned as described under Origin.
+             * @version 1.0
+             */
+            string ServerNameOrAddress = "" {
+                on action validate call check_maximum_length 256;
+            }
+
+            /**
+             * The IP address currently in use for the PCP Server, derived from the value of ServerNameOrAddress.
+             * @version 1.0
+             */
+            %read-only string ServerAddressInUse = "";
+
+            /**
+             * Comma-separated list of IPAddresses. PCP Server addresses in addition to ServerNameOrAddress.
+             * This can be non-empty only if Origin is DHCPv4 or DHCPv6 and if more than one PCP Server address was received.
+             * @version 1.0
+             */
+            %read-only csv_string AdditionalServerAddresses = "";
+
+            /**
+             * The external IP address of the PCP-controlled device hosting this server.
+             * @version 1.0
+             */
+            %read-only string ExternalIPAddress = "";
+
+            /**
+             * This is the version of PCP resulting from client-server Version Negotiation.
+             * @version 1.0
+             */
+            %read-only uint32 CurrentVersion = 0;
+
+            /**
+             * Indicates the maximum number of inbound filters allowed to be associated with a mapping entry on this server.
+             * @version 1.0
+             */
+            uint32 MaximumFilters = 0;  
+
+            /**
+             * Indicates the maximum number of ports allocated to this PCP Client on this server.
+             * A value of 0 means that there is no limitation.
+             * @version 1.0
+             */
+            uint32 PortQuota = 0;
+
+            /**
+             * Indicates the preferred lifetime (in seconds) to be used for mappings with this server when no preference is selected by an application/user.
+             * @version 1.0
+             */
+            uint32 PreferredLifetime = 0;
+
+            /**
+             * Comma-separated list of strings. Indicates the capabilities supported by the PCP Server.
+             * Each list item is an enumeration of:
+             *   NAT44
+             *   StatelessNAT64
+             *   StatefulNAT64
+             *   A+PPortRangeRouter 
+             *   SupportsPORTSETOption
+             *   IPv4Firewall
+             *   IPv6Firewall
+             *   NPTv6
+             *   DSCPReMarkingFunction
+             *   FLOWDATAAwareFunction
+             *   ILNPTranslator
+             * @version 1.0
+             */
+            %read-only string Capabilities = "";
+
+            // object InboundMapping see tr181-pcp_inboundmapping.odl
+
+            // object OutboundMapping see tr181-pcp_outboundmapping.odl
+        }
+    }
+}
+
+include "tr181-pcp_inboundmapping.odl";
+include "tr181-pcp_outboundmapping.odl";
+
+%populate { 
+}
