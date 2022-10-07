@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.0 - 2022-10-07(07:15:36 +0000)
+
+### New
+
+- Implement pcp mapping according to tr181
+
 ## Release v0.1.0 - 2022-09-12(06:09:36 +0000)
 
 ### New
