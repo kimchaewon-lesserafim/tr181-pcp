@@ -7,8 +7,9 @@
          * If an option returns multiple addresses then that Server instance has multiple addresses.
          * @version 1.0
          */
-        object Server[] {
+        %persistent object Server[] {
             counted with ServerNumberOfEntries;
+            on action destroy call server_destroy;
 
             /**
              * A non-volatile unique key used to reference this instance.
@@ -22,7 +23,7 @@
              * Enables or disables this PCP Server.
              * @version 1.0
              */
-            bool Enable = true;
+            %persistent bool Enable = true;
 
             /**
              * The status of the PCP Server. 
@@ -39,13 +40,13 @@
              *   Static (ServerNameOrAddress is an FQDN, IPv4 address or IPv6 address that was created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
              * @version 1.0
              */
-            %read-only string Origin = "Static";
+            %persistent %read-only string Origin = "Static";
 
             /**
              * The FQDN or IP address of the PCP Server, assigned as described under Origin.
              * @version 1.0
              */
-            string ServerNameOrAddress = "" {
+            %persistent string ServerNameOrAddress = "" {
                 on action validate call check_maximum_length 256;
             }
 
@@ -78,20 +79,20 @@
              * Indicates the maximum number of inbound filters allowed to be associated with a mapping entry on this server.
              * @version 1.0
              */
-            uint32 MaximumFilters = 0;  
+            %persistent uint32 MaximumFilters = 0;  
 
             /**
              * Indicates the maximum number of ports allocated to this PCP Client on this server.
              * A value of 0 means that there is no limitation.
              * @version 1.0
              */
-            uint32 PortQuota = 0;
+            %persistent uint32 PortQuota = 0;
 
             /**
              * Indicates the preferred lifetime (in seconds) to be used for mappings with this server when no preference is selected by an application/user.
              * @version 1.0
              */
-            uint32 PreferredLifetime = 0;
+            %persistent uint32 PreferredLifetime = 0;
 
             /**
              * Comma-separated list of strings. Indicates the capabilities supported by the PCP Server.
@@ -121,5 +122,10 @@
 include "tr181-pcp_inboundmapping.odl";
 include "tr181-pcp_outboundmapping.odl";
 
-%populate { 
+%populate {
+    on event regexp("dm:instance-added") call server_added
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.$"';
+
+    on event regexp("dm:object-changed") call server_changed
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.$" && contains("parameters.Enable")';
 }

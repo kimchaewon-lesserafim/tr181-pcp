@@ -12,8 +12,9 @@
          * For non-Static mappings (here Static refers to the mechanism that created the mapping, not to the Lifetime), the Controller MAY modify the Enable parameter but MUST NOT modify any other parameters in the mapping or its sub-objects.
          * @version 1.0
          */
-        object InboundMapping[] {
+        %persistent object InboundMapping[] {
             counted with InboundMappingNumberOfEntries;
+            on action destroy call inboundmapping_destroy;
 
             /**
              * A non-volatile unique key used to reference this instance.
@@ -27,7 +28,7 @@
              * Enables or disables this InboundMapping instance.
              * @version 1.0
              */
-            bool Enable = false;
+            %persistent bool Enable = false;
 
             /**
              * The status of this entry. 
@@ -52,14 +53,14 @@
              *   Static (Requested via static configuration, i.e. created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
              * @version 1.0
              */
-            %read-only string Origin = "Internal";
+            %persistent %read-only string Origin = "Static";
 
             /**
              * Determines the time to live, in seconds, of this Inbound Mapping lease, i.e. the remaining time before this port mapping expires.
              * A value of 0 means that the port mapping is permanent (referred to as a static mapping in [RFC6887]).
              * @version 1.0
              */
-            uint32 Lifetime = 0;
+            %persistent uint32 Lifetime = 0;
 
             /**
              * The external IPv4 or IPv6 Address that the PCP-controlled device will listen on for incoming packets to be forwarded to the PCP Client.
@@ -67,7 +68,7 @@
              * If the PCP client does not know the external address, or does not have a preference, it MUST use an empty string.
              * @version 1.0
              */
-            string SuggestedExternalIPAddress = "" {
+            %persistent string SuggestedExternalIPAddress = "" {
                 on action validate call check_maximum_length 45;
             }
 
@@ -78,7 +79,7 @@
              * If the PCP Client does not know the external port, or does not have a preference, it MUST use 0.
              * @version 1.0
              */
-            uint32 SuggestedExternalPort = 0;
+            %persistent uint32 SuggestedExternalPort = 0;
 
             /**
              * Indicates the last port of the external port range that starts with SuggestedExternalPort.
@@ -88,14 +89,14 @@
              * If specified, the value of this parameter MUST be zero or be greater than or equal to the value of SuggestedExternalPort.
              * @version 1.0
              */
-            uint32 SuggestedExternalPortEndRange = 0;
+            %persistent uint32 SuggestedExternalPortEndRange = 0;
 
             /**
              * The port on this PCP Client's WANInterface that the PCP-controlled device forwards incoming packets to.
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with ProtocolNumber, ThirdPartyAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            uint32 InternalPort = 0;
+            %persistent uint32 InternalPort = 0;
 
             /**
              * The protocol number of the InboundMapping. Values are taken from [IANA-protocolnumbers].
@@ -103,7 +104,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ThirdPartyAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            int32 ProtocolNumber = -1;
+            %persistent int32 ProtocolNumber = -1;
 
             /**
              * Under certain conditions, the PCP Client can create a PCP mapping on behalf of another device, by using the THIRD_PARTY option, as specified in [Section 7.3/RFC6887].
@@ -112,7 +113,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            string ThirdPartyAddress = "" {
+            %persistent string ThirdPartyAddress = "" {
                 on action validate call check_maximum_length 45;
             }
 
@@ -120,7 +121,7 @@
              * User-readable description of this InboundMapping.
              * @version 1.0
              */
-            string Description = "" {
+            %persistent string Description = "" {
                 on action validate call check_maximum_length 256;
             }
 
@@ -152,8 +153,9 @@
              * This table contains all Filters restricting this Inbound Mapping, as defined in [RFC6887].
              * @version 1.0
              */
-            object Filter[] {
+            %persistent object Filter[] {
                 counted with FilterNumberOfEntries;
+                on action destroy call filter_destroy;
 
                 /**
                  * A non-volatile unique key used to reference this instance.
@@ -167,7 +169,7 @@
                  * Permitted remote peer IP address for this filter.
                  * @version 1.0
                  */
-                string RemoteHostIPAddress = "" {
+                %persistent string RemoteHostIPAddress = "" {
                     on action validate call check_maximum_length 45;
                 }
 
@@ -175,14 +177,14 @@
                  * Indicates how many bits of RemoteHostIPAddress are relevant for this filter.
                  * @version 1.0
                  */
-                uint32 PrefixLength = 128;
+                %persistent uint32 PrefixLength = 128;
 
                 /**
                  * Permitted remote peer port number for this filter.
                  * The value 0 indicates all ports.
                  * @version 1.0
                  */
-                uint32 RemotePort = 0;
+                %persistent uint32 RemotePort = 0;
 
                 /**
                  * Indicates the last port of the remote port range that starts with RemotePort.
@@ -190,11 +192,30 @@
                  * A value of zero (0) indicates that no remote port range is specified, i.e. that the range consists only of RemotePort.
                  * @version 1.0
                  */
-                uint32 RemotePortEndRange = 0;
+                %persistent uint32 RemotePortEndRange = 0;
             }
         }
     }
 }
 
-%populate { 
+%populate {
+    on event regexp("dm:instance-added") call inboundmapping_added
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.$"';
+
+    on event regexp("dm:object-changed") call inboundmapping_changed
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.$" &&
+                (contains("parameters.Enable") ||
+                 contains("parameters.Lifetime") ||
+                 contains("parameters.SuggestedExternalIPAddress") ||
+                 contains("parameters.SuggestedExternalPort") ||
+                 contains("parameters.SuggestedExternalPortEndRange") ||
+                 contains("parameters.InternalPort") ||
+                 contains("parameters.ProtocolNumber") ||
+                 contains("parameters.ThirdPartyAddress"))';
+
+    on event regexp("dm:instance-added") call filter_added
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.Filter\.$"';
+
+    on event regexp("dm:object-changed") call filter_changed
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.Filter\.[0-9]+\.$"';
 }

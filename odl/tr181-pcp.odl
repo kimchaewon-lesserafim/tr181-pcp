@@ -20,6 +20,10 @@
     trace-zones = {
         "pcp" = 200
     };
+
+    modules = {
+        "mod-pcp" = "/usr/lib/amx/tr181-pcp/modules/mod-pcp-libpcp.so"
+    };
 }
 
 import "${name}.so" as pcp;
@@ -32,5 +36,6 @@ include "${name}_definition.odl";
 }
 
 %populate {
+    on event regexp("app:start") call app_start;
     //on event "*" call print_event;
 }

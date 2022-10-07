@@ -91,6 +91,66 @@ void handle_events(void) {
     }
 }
 
+enum type_of_query {
+    netdevname = 0,
+    isup,
+    req6,
+    last_type
+};
+
+static amxd_status_t _getResult(UNUSED amxd_object_t* object,
+                                UNUSED amxd_function_t* func,
+                                UNUSED amxc_var_t* args,
+                                UNUSED amxc_var_t* ret) {
+    static enum type_of_query type = 0; // might be better to use openQuery to save the type of query and netmodel instance
+    switch(type) {
+    case isup:
+        amxc_var_set(bool, ret, true);
+        break;
+    case req6: // dhcpv6 option 64 AFTR_NAME
+        amxc_var_set(cstring_t, ret, "aftr.example.com");
+        break;
+    default:
+        amxc_var_set(cstring_t, ret, "eth0"); // return NetDevName of NetModel.Intf.wan.
+    }
+    if(++type >= last_type) {                 // do reset
+        type = 0;
+    }
+    return amxd_status_ok;
+}
+
+static amxd_status_t _openQuery(UNUSED amxd_object_t* object,
+                                UNUSED amxd_function_t* func,
+                                UNUSED amxc_var_t* args,
+                                UNUSED amxc_var_t* ret) {
+    amxc_var_set(uint32_t, ret, 1);
+    return amxd_status_ok;
+}
+
+static amxd_status_t _closeQuery(UNUSED amxd_object_t* object,
+                                 UNUSED amxd_function_t* func,
+                                 UNUSED amxc_var_t* args,
+                                 UNUSED amxc_var_t* ret) {
+    return amxd_status_ok;
+}
+
+static amxd_status_t _resolvePath(UNUSED amxd_object_t* object,
+                                  UNUSED amxd_function_t* func,
+                                  UNUSED amxc_var_t* args,
+                                  amxc_var_t* ret) {
+    amxc_var_set_type(ret, AMXC_VAR_ID_LIST);
+    amxc_var_add(cstring_t, ret, "ip-wan");
+    return amxd_status_ok;
+}
+
+static void test_init_dummy_fn_resolvers(amxo_parser_t* parser) {
+    // NetModel
+    amxo_resolver_ftab_add(parser, "getResult", AMXO_FUNC(_getResult));
+    amxo_resolver_ftab_add(parser, "openQuery", AMXO_FUNC(_openQuery));
+    amxo_resolver_ftab_add(parser, "closeQuery", AMXO_FUNC(_closeQuery));
+    amxo_resolver_ftab_add(parser, "resolvePath", AMXO_FUNC(_resolvePath));
+}
+
 void test_init_dummy_dm(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxb_bus_ctx_t* bus_ctx = NULL;
     amxd_object_t* root = NULL;
@@ -99,9 +159,12 @@ void test_init_dummy_dm(amxd_dm_t* dm, amxo_parser_t* parser) {
     dummy_parser = parser;
 
     test_register_dummy_be();
+    test_init_dummy_fn_resolvers(parser);
 
     root = amxd_dm_get_root(dm);
     assert_non_null(root);
+
+    assert_int_equal(amxo_parser_parse_file(parser, "../common/netmodel.odl", root), 0);
 
     // Create dummy/fake bus connections
     assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);

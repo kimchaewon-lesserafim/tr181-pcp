@@ -3,7 +3,7 @@
      * Properties for Port Control Protocol (PCP) [RFC6887].
      * @version 1.0
      */
-    object PCP {
+    %persistent object PCP {
         /**
          * Comma-separated list of unsigned integers (value 0 to 65535).
          * Each list item denotes a PCP version supported by the PCP Client. Currently known versions are 0, 1 and 2.
@@ -15,17 +15,28 @@
          * This is the version to be used in the first exchange with a new PCP Server.
          * @version 1.0
          */
-        uint32 PreferredVersion = 0;
+        %persistent uint32 PreferredVersion = 2;
 
         /**
          * Comma-separated list of unsigned integers (value 0 to 254). The list of the PCP Options supported by the PCP Client.
+         * 1 = third party
+         * 2 = prefer failure
+         * 3 = filter
          * @version 1.0
          */
         %read-only csv_string OptionList = "";
+
+        /**
+         * When enabled the mod-pcp is allowed to log debug traces.
+         * @version 1.0
+         */
+        %protected bool Debug = false;
     }
 }
 
 include "tr181-pcp_client.odl";
 
-%populate { 
+%populate {
+    on event regexp("dm:object-changed") call debug_changed
+        filter 'path matches "PCP\.$" && contains("parameters.Debug")'; 
 }

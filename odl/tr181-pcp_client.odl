@@ -5,8 +5,9 @@
          * The PCP Client interacts with a PCP Server as defined in [RFC6887] for internal device applications or LAN device applications via Interworking functions.
          * @version 1.0
          */
-        object Client[] {
+        %persistent object Client[] {
             counted with ClientNumberOfEntries;
+            on action destroy call client_destroy;
 
             /**
              * A non-volatile unique key used to reference this instance.
@@ -20,12 +21,12 @@
              * Enables or disables the PCP Client.
              * @version 1.0
              */
-            bool Enable = true;
+            %persistent bool Enable = true;
 
             /**
              * @version 1.0
              */
-            %read-only string WANInterface = "";
+            %persistent %read-only string WANInterface = "";
 
             /**
              * The status of the PCP Client.
@@ -38,26 +39,26 @@
              * Enables or disables the MAP OpCode.
              * @version 1.0
              */
-            bool MAPEnable = false;
+            %persistent bool MAPEnable = true;
 
             /**
              * Enables or disables the PEER OpCode.
              * @version 1.0
              */
-            bool PEEREnable = false;
+            %persistent bool PEEREnable = false;
 
             /**
              * Enables or disables the ANNOUNCE OpCode.
              * When false the PCP Client does not support unsolicited ANNOUNCE messages.
              * @version 1.0
              */
-            bool ANNOUNCEEnable = false;
+            %persistent bool ANNOUNCEEnable = false;
 
             /**
              * Enables or disables the THIRD_PARTY Option.
              * @version 1.0
              */
-            bool THIRDPARTYEnable = false;
+            %persistent bool THIRDPARTYEnable = false;
 
             /**
              * Indicates whether THIRD_PARTY Option is enabled or not.
@@ -70,18 +71,18 @@
              * Enables or disables the FILTER option.
              * @version 1.0
              */
-            bool FILTEREnable = false;
+            %persistent bool FILTEREnable = true;
 
             /**
              * Properties for the Port Control Protocol (PCP) Proxy
              * @version 1.0
              */
-            object PCPProxy {
+            %persistent object PCPProxy {
                 /**
                  * Enables or disables the PCP Proxy for this PCP Client.
                  * @version 1.0
                  */
-                bool Enable = false;
+                %persistent bool Enable = false;
 
                 /**
                  * A string identifying the highest version of PCP that the proxy supports.
@@ -101,12 +102,12 @@
              * Properties for the interworking function between UPnP IGD (Internet Gateway Device) and PCP, as specified in [RFC6970].
              * @version 1.0
              */
-            object UPnPIWF {
+            %persistent object UPnPIWF {
                 /**
                  * Enables or disables the UPnP IGD-PCP Interworking Function for this PCP Client.
                  * @version 1.0
                  */
-                bool Enable = false;
+                %persistent bool Enable = false;
 
                 /**
                  * The status of the UPnP IGD-PCP Interworking Function for this PCP Client.
@@ -123,5 +124,10 @@
 
 include "tr181-pcp_server.odl";
 
-%populate { 
+%populate {
+    on event regexp("dm:instance-added") call client_added
+        filter 'path matches "PCP\.Client\.$"';
+
+    on event regexp("dm:object-changed") call client_changed
+        filter 'path matches "PCP\.Client\.[0-9]+\.$" && contains("parameters.Enable")';
 }

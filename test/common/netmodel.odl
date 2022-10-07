@@ -1,0 +1,42 @@
+object NetModel {
+    object Intf[] {
+        %unique %key string Alias;
+
+        object Query[] {
+            %read-only string ResultString;
+
+            variant getResult();
+        }
+
+        uint32 openQuery(%in %mandatory string subscriber,
+                         %in %mandatory string class);
+
+        void closeQuery(%in %mandatory string subscriber,
+                        %in %mandatory string class);
+
+        list resolvePath(%in %mandatory string path);
+    }
+}
+
+%populate {
+    object NetModel.Intf {
+        instance add("resolver") {
+            object Query {
+                instance add(1){
+                }
+            }
+        }
+        instance add("lo") {
+            object Query {
+                instance add(1){
+                }
+            }
+        }
+        instance add("ip-wan") {
+            object Query {
+                instance add(1){
+                }
+            }
+        }
+    }
+}

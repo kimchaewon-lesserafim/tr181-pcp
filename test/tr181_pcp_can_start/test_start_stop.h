@@ -67,6 +67,14 @@ int test_setup(void** state);
 int test_teardown(void** state);
 
 void test_can_start_plugin(void** state);
+void test_add_client(void** state);
+void test_add_server(void** state);
+void test_add_inboundmapping(void** state);
+void test_add_filter(void** state);
+void test_change_filter(void** state);
+void test_change_inboundmapping(void** state);
+void test_change_server(void** state);
+void test_change_client(void** state);
 void test_can_stop_plugin(void** state);
 
 #endif // __TEST_START_STOP_H__

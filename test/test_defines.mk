@@ -15,8 +15,9 @@ CFLAGS += -Werror -Wall -Wextra -Wno-attributes\
 		  -fkeep-inline-functions -fkeep-static-functions \
 		  -Wno-format-nonliteral \
 		  $(shell pkg-config --cflags cmocka) -pthread -DUNIT_TEST \
-		  -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500
+		  -DSAHTRACES_ENABLED -DSAHTRACES_LEVEL=500 \
+		  -DMOD_PCP='"$(realpath ../common/modules)/mod-pcp-dummy.so"'
 
 LDFLAGS += -fkeep-inline-functions -fkeep-static-functions \
 		   $(shell pkg-config --libs cmocka) \
-		   -lamxb -lamxc -lamxd -lamxo -lamxp -ldl -lsahtrace -lpthread -levent
+		   -lamxb -lamxc -lamxd -lamxo -lamxp -ldl -lsahtrace -lpthread -levent -lamxm -lnetmodel

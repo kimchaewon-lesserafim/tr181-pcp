@@ -66,7 +66,86 @@ extern "C"
 {
 #endif
 
+// events
+void _app_start(const char* const sig_name,
+                const amxc_var_t* const data,
+                void* const priv);
+
+void _client_added(const char* const sig_name,
+                   const amxc_var_t* const data,
+                   void* const priv);
+
+void _client_changed(const char* const sig_name,
+                     const amxc_var_t* const data,
+                     void* const priv);
+
+void _server_added(const char* const sig_name,
+                   const amxc_var_t* const data,
+                   void* const priv);
+
+void _server_changed(const char* const sig_name,
+                     const amxc_var_t* const data,
+                     void* const priv);
+
+void _inboundmapping_added(const char* const sig_name,
+                           const amxc_var_t* const data,
+                           void* const priv);
+
+void _inboundmapping_changed(const char* const sig_name,
+                             const amxc_var_t* const data,
+                             void* const priv);
+
+void _filter_added(const char* const sig_name,
+                   const amxc_var_t* const data,
+                   void* const priv);
+
+void _filter_changed(const char* const sig_name,
+                     const amxc_var_t* const data,
+                     void* const priv);
+
+void _debug_changed(const char* const sig_name,
+                    const amxc_var_t* const data,
+                    void* const priv);
+
+void _print_event(const char* const sig_name,
+                  const amxc_var_t* const data,
+                  void* const priv);
+
+// actions
+amxd_status_t _client_destroy(amxd_object_t* object,
+                              amxd_param_t* param,
+                              amxd_action_t reason,
+                              const amxc_var_t* const args,
+                              amxc_var_t* const retval,
+                              void* priv);
+
+amxd_status_t _server_destroy(amxd_object_t* object,
+                              amxd_param_t* param,
+                              amxd_action_t reason,
+                              const amxc_var_t* const args,
+                              amxc_var_t* const retval,
+                              void* priv);
+
+amxd_status_t _inboundmapping_destroy(amxd_object_t* object,
+                                      amxd_param_t* param,
+                                      amxd_action_t reason,
+                                      const amxc_var_t* const args,
+                                      amxc_var_t* const retval,
+                                      void* priv);
+
+amxd_status_t _filter_destroy(amxd_object_t* object,
+                              amxd_param_t* param,
+                              amxd_action_t reason,
+                              const amxc_var_t* const args,
+                              amxc_var_t* const retval,
+                              void* priv);
+
+// methods
+
+// entry point
 int _pcp_main(int reason, amxd_dm_t* dm, amxo_parser_t* parser);
+
+// others
 
 #ifdef __cplusplus
 }

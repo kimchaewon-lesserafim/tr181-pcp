@@ -90,6 +90,7 @@ int test_setup(UNUSED void** state) {
         "    include-dirs = ["
         "        \"../../odl/\""
         "    ];"
+        "    modules.mod-pcp = \"" MOD_PCP "\";"
         "}"
         "include \"tr181-pcp_definition.odl\";"
         "%define {"
@@ -100,6 +101,21 @@ int test_setup(UNUSED void** state) {
 
     root = amxd_dm_get_root(dm);
     assert_non_null(root);
+
+    amxo_resolver_ftab_add(parser, "app_start", AMXO_FUNC(_app_start));
+    amxo_resolver_ftab_add(parser, "debug_changed", AMXO_FUNC(_debug_changed));
+    amxo_resolver_ftab_add(parser, "client_added", AMXO_FUNC(_client_added));
+    amxo_resolver_ftab_add(parser, "client_changed", AMXO_FUNC(_client_changed));
+    amxo_resolver_ftab_add(parser, "client_destroy", AMXO_FUNC(_client_destroy));
+    amxo_resolver_ftab_add(parser, "server_added", AMXO_FUNC(_server_added));
+    amxo_resolver_ftab_add(parser, "server_changed", AMXO_FUNC(_server_changed));
+    amxo_resolver_ftab_add(parser, "server_destroy", AMXO_FUNC(_server_destroy));
+    amxo_resolver_ftab_add(parser, "inboundmapping_added", AMXO_FUNC(_inboundmapping_added));
+    amxo_resolver_ftab_add(parser, "inboundmapping_changed", AMXO_FUNC(_inboundmapping_changed));
+    amxo_resolver_ftab_add(parser, "inboundmapping_destroy", AMXO_FUNC(_inboundmapping_destroy));
+    amxo_resolver_ftab_add(parser, "filter_added", AMXO_FUNC(_filter_added));
+    amxo_resolver_ftab_add(parser, "filter_changed", AMXO_FUNC(_filter_changed));
+    amxo_resolver_ftab_add(parser, "filter_destroy", AMXO_FUNC(_filter_destroy));
 
     test_init_dummy_dm(dm, parser);
 
@@ -123,6 +139,215 @@ int test_teardown(UNUSED void** state) {
 
 void test_can_start_plugin(UNUSED void** state) {
     assert_int_equal(_pcp_main(0, dm, parser), 0);
+}
+
+void test_add_client(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* client = NULL;
+    char* status = NULL;
+
+    print_message("add 'PCP.Client.client-1.'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client");
+    amxd_trans_add_inst(&trans, 0, "client-1");
+    amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2.");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.' should be Enabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-1.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+
+    amxd_trans_clean(&trans);
+    free(status);
+}
+
+void test_add_server(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* server = NULL;
+    char* status = NULL;
+
+    print_message("add 'PCP.Client.client-1.Server.server-1.'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server");
+    amxd_trans_add_inst(&trans, 0, "server-1");
+    amxd_trans_set_value(cstring_t, &trans, "Origin", "DHCPv6");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.' should be Enabled\n");
+    server = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.");
+    assert_non_null(server);
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+
+    amxd_trans_clean(&trans);
+    free(status);
+}
+
+void test_add_inboundmapping(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* map = NULL;
+    char* status = NULL;
+
+    print_message("add 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
+    amxd_trans_add_inst(&trans, 0, "map-1");
+    amxd_trans_set_value(bool, &trans, "Enable", true);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should be Enabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+
+    amxd_trans_clean(&trans);
+    free(status);
+}
+
+void test_add_filter(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* map = NULL;
+    char* status = NULL;
+
+    print_message("add 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter");
+    amxd_trans_add_inst(&trans, 0, "filter-1");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should still be Enabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+
+    amxd_trans_clean(&trans);
+    free(status);
+}
+
+void test_change_filter(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* map = NULL;
+    char* status = NULL;
+
+    print_message("change parameter PrefixLength of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1");
+    amxd_trans_set_value(uint32_t, &trans, "PrefixLength", 24);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should still be Enabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+
+    amxd_trans_clean(&trans);
+    free(status);
+}
+
+void test_change_inboundmapping(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* map = NULL;
+    char* status = NULL;
+
+    print_message("change parameter Lifetime of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1");
+    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 60);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should still be Enabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+
+    amxd_trans_clean(&trans);
+    free(status);
+}
+
+void test_change_server(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* map = NULL;
+    char* status = NULL;
+
+    print_message("disable 'PCP.Client.client-1.Server.server-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1");
+    amxd_trans_set_value(bool, &trans, "Enable", false);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should be Disabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+    free(status);
+
+    print_message("enable 'PCP.Client.client-1.Server.server-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1");
+    amxd_trans_set_value(bool, &trans, "Enable", true);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should be Enabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    amxd_trans_clean(&trans);
+}
+
+void test_change_client(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* map = NULL;
+    char* status = NULL;
+
+    print_message("disable 'PCP.Client.client-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1");
+    amxd_trans_set_value(bool, &trans, "Enable", false);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should be Disabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+    free(status);
+
+    print_message("enable 'PCP.Client.client-1'\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1");
+    amxd_trans_set_value(bool, &trans, "Enable", true);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    print_message("status of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1' should be Enabled\n");
+    map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
+    assert_non_null(map);
+    status = amxd_object_get_value(cstring_t, map, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    amxd_trans_clean(&trans);
 }
 
 void test_can_stop_plugin(UNUSED void** state) {

@@ -12,7 +12,7 @@
          * For non-Static mappings (here Static refers to the mechanism that created the mapping, not to the Lifetime), the Controller MAY modify the Enable parameter but MUST NOT modify any other parameters in the mapping or its sub-objects.
          * @version 1.0
          */
-        object OutboundMapping[] {
+        %persistent object OutboundMapping[] {
             counted with OutboundMappingNumberOfEntries;
 
             /**
@@ -27,7 +27,7 @@
              * Enables or disables this OutboundMapping instance.
              * @version 1.0
              */
-            bool Enable = false;
+            %persistent bool Enable = false;
 
             /**
              * The status of this entry. 
@@ -52,14 +52,14 @@
              *   Static (Requested via static configuration, i.e. created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
              * @version 1.0
              */
-            %read-only string Origin = "Internal";
+            %persistent %read-only string Origin = "Internal";
 
             /**
              * Determines the time to live, in seconds, of this Outbound Mapping lease, i.e. the remaining time before this port mapping expires.
              * A value of 0 means that the port mapping is permanent (referred to as a static mapping in [RFC6887]).
              * @version 1.0
              */
-            uint32 Lifetime = 0;
+            %persistent uint32 Lifetime = 0;
 
             /**
              * The external IPv4 or IPv6 Address that the PCP-controlled device will use to send outgoing packets covered by this mapping.
@@ -67,7 +67,7 @@
              * If the PCP Client does not know the external address, or does not have a preference, it MUST use an empty string.
              * @version 1.0
              */
-            string SuggestedExternalIPAddress = "" {
+            %persistent string SuggestedExternalIPAddress = "" {
                 on action validate call check_maximum_length 45;
             }
 
@@ -77,14 +77,14 @@
              * If the PCP Client does not know the external port, or does not have a preference, it MUST use 0.
              * @version 1.0
              */
-            uint32 SuggestedExternalPort = 0;
+            %persistent uint32 SuggestedExternalPort = 0;
 
             /**
              * The remote peer's IP address, as seen from the PCP Client, for this Outbound Mapping.
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, ThirdPartyAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            string RemoteHostIPAddress = "" {
+            %persistent string RemoteHostIPAddress = "" {
                 on action validate call check_maximum_length 45;
             }
 
@@ -93,14 +93,14 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with ProtocolNumber, ThirdPartyAddress, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            uint32 InternalPort = 0;
+            %persistent uint32 InternalPort = 0;
 
             /**
              * The remote peer's port, as seen from the PCP Client, for this Outbound Mapping.
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, ThirdPartyAddress, RemoteHostIPAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            uint32 RemotePort = 0;
+            %persistent uint32 RemotePort = 0;
 
             /**
              * The protocol number of the OutboundMapping. Values are taken from [IANA-protocolnumbers].
@@ -108,7 +108,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ThirdPartyAddress, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            int32 ProtocolNumber = -1;
+            %persistent int32 ProtocolNumber = -1;
 
             /**
              * Under certain conditions, the PCP Client can create a PCP mapping on behalf of another device, by using the THIRD_PARTY option, as specified in [Section 7.3/RFC6887].
@@ -117,7 +117,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            string ThirdPartyAddress = "" {
+            %persistent string ThirdPartyAddress = "" {
                 on action validate call check_maximum_length 45;
             }
 
@@ -125,7 +125,7 @@
              * User-readable description of this OutboundMapping.
              * @version 1.0
              */
-            string Description = "" {
+            %persistent string Description = "" {
                 on action validate call check_maximum_length 256;
             }
 

@@ -74,6 +74,53 @@ extern "C"
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
 #include <amxo/amxo.h>
+#include <debug/sahtrace.h>
+#include <debug/sahtrace_macros.h>
+#include <netmodel/common_api.h>
+
+#define string_empty(X) ((X == NULL) || (*X == '\0'))
+
+#define FREE(X) do { \
+        free(X); \
+        X = NULL; \
+} while(0);
+
+#define CLOSE_QUERY(X) do { \
+        if(X != NULL) { \
+            netmodel_closeQuery(X); \
+            X = NULL; \
+        } \
+} while(0);
+
+enum pcp_status {
+    PCP_DISABLED=0,
+    PCP_SUCCESS,
+    PCP_ERROR
+};
+
+typedef struct {
+    enum pcp_status status;
+    bool enable;
+    char* netmodel_interface;
+    char* interface;                 // netdev name
+    char* name;                      // logical interface name
+    char* dhcpv6_option_aftr;        // dhcpv6 option aftr
+    netmodel_query_t* query;         // retrieve interface name
+    netmodel_query_t* isup_query;    // retrieve interface is up
+    netmodel_query_t* dhcpv6_query;  // retrieve dhcpv6 option aftr
+    amxd_object_t* client_object;
+} client_t;
+
+static inline const char* name(amxd_object_t* obj) {
+    return amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
+}
+
+amxd_dm_t* get_dm(void);
+const char* pcpstatus_to_str(enum pcp_status pcpstatus);
+int disable_server(amxd_object_t* templ, amxd_object_t* instance, void* priv);
+void add_inboundmaping(amxd_object_t* obj);
+void remove_inboundmaping(amxd_object_t* obj, bool enable);
+void deactivate_client(client_t* pcp_cfg);
 
 #ifdef __cplusplus
 }
