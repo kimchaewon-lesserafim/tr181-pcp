@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.2 - 2022-10-13(15:07:52 +0000)
+
+### Fixes
+
+- use libc-ares for async dns
+
 ## Release v0.2.1 - 2022-10-13(08:32:57 +0000)
 
 ### Other
