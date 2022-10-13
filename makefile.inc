@@ -41,4 +41,4 @@ DOCDIR ?= $(PREFIX)share/doc/tr181-pcp
 PROCMONDIR ?= $(PREFIX)lib/processmonitor/scripts
 
 # default config options
-CONFIG_SAH_AMX_TR181_PCP_ORDER ?= 99
+CONFIG_SAH_AMX_TR181_PCP_ORDER ?= 70

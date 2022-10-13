@@ -36,7 +36,7 @@ install: all
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_inboundmapping.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_inboundmapping.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_outboundmapping.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_outboundmapping.odl
 	$(INSTALL) -d -m 0755 $(DEST)//etc/amx/$(COMPONENT)/defaults.d
-	$(INSTALL) -D -p -m 0644 odl/defaults.d/*.odl $(DEST)/etc/amx/$(COMPONENT)/defaults.d/
+	$(foreach odl,$(wildcard odl/defaults.d/*.odl), $(INSTALL) -D -p -m 0644 $(odl) $(DEST)/etc/amx/$(COMPONENT)/defaults.d/;)
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/$(COMPONENT).so $(DEST)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-pcp-libpcp.so $(DEST)/usr/lib/amx/$(COMPONENT)/modules/mod-pcp-libpcp.so
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
