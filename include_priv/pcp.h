@@ -67,6 +67,7 @@ extern "C"
 #endif
 
 #include <stdint.h>
+#include <ares.h>
 
 #include <amxc/amxc.h>
 #include <amxc/amxc_macros.h>
@@ -111,16 +112,32 @@ typedef struct {
     amxd_object_t* client_object;
 } client_t;
 
+typedef struct {
+    struct ares_options ares_options;
+    ares_channel ares_channel;
+    int ares_fd;
+    amxp_timer_t* timer_dns;
+    amxc_var_t* addrinfo;
+    amxd_object_t* object;
+} server_t;
+
 static inline const char* name(amxd_object_t* obj) {
     return amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
 }
 
 amxd_dm_t* get_dm(void);
+amxo_parser_t* get_parser(void);
 const char* pcpstatus_to_str(enum pcp_status pcpstatus);
 int disable_server(amxd_object_t* templ, amxd_object_t* instance, void* priv);
 void add_inboundmaping(amxd_object_t* obj);
 void remove_inboundmaping(amxd_object_t* obj, bool enable);
 void deactivate_client(client_t* pcp_cfg);
+int update_data_model_with_addrinfo(server_t* server);
+int enable_server(amxd_object_t* templ, amxd_object_t* server_obj, void* priv);
+
+void pcp_getaddrinfo(server_t* server, const char* nameoraddress);
+void pcp_cancel_getaddrinfo(server_t* server);
+bool pcp_is_waiting_for_getaddrinfo(server_t* server);
 
 #ifdef __cplusplus
 }

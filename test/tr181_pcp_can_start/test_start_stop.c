@@ -109,6 +109,7 @@ int test_setup(UNUSED void** state) {
     amxo_resolver_ftab_add(parser, "client_destroy", AMXO_FUNC(_client_destroy));
     amxo_resolver_ftab_add(parser, "server_added", AMXO_FUNC(_server_added));
     amxo_resolver_ftab_add(parser, "server_changed", AMXO_FUNC(_server_changed));
+    amxo_resolver_ftab_add(parser, "server_nameoraddress_changed", AMXO_FUNC(_server_nameoraddress_changed));
     amxo_resolver_ftab_add(parser, "server_destroy", AMXO_FUNC(_server_destroy));
     amxo_resolver_ftab_add(parser, "inboundmapping_added", AMXO_FUNC(_inboundmapping_added));
     amxo_resolver_ftab_add(parser, "inboundmapping_changed", AMXO_FUNC(_inboundmapping_changed));
@@ -168,6 +169,8 @@ void test_add_server(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* server = NULL;
     char* status = NULL;
+    char* inuse = NULL;
+    char* others = NULL;
 
     print_message("add 'PCP.Client.client-1.Server.server-1.'\n");
     amxd_trans_init(&trans);
@@ -182,9 +185,15 @@ void test_add_server(UNUSED void** state) {
     assert_non_null(server);
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Enabled");
+    inuse = amxd_object_get_value(cstring_t, server, "ServerAddressInUse", NULL);
+    assert_string_equal(inuse, "216.58.201.238");
+    others = amxd_object_get_value(cstring_t, server, "AdditionalServerAddresses", NULL);
+    assert_string_equal(others, "2a00:1450:4007:816::200e");
 
     amxd_trans_clean(&trans);
     free(status);
+    free(inuse);
+    free(others);
 }
 
 void test_add_inboundmapping(UNUSED void** state) {
@@ -197,6 +206,7 @@ void test_add_inboundmapping(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
     amxd_trans_add_inst(&trans, 0, "map-1");
     amxd_trans_set_value(bool, &trans, "Enable", true);
+    amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.0.228");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     handle_events();
 

@@ -40,10 +40,13 @@
              *   Static (ServerNameOrAddress is an FQDN, IPv4 address or IPv6 address that was created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
              * @version 1.0
              */
-            %persistent %read-only string Origin = "Static";
+            %persistent %read-only string Origin = "Static" {
+                on action validate call check_enum ["Static", "DHCPv6", "DHCPv4"];
+            }
 
             /**
              * The FQDN or IP address of the PCP Server, assigned as described under Origin.
+             * Only persistent in case Origin is Static. 
              * @version 1.0
              */
             %persistent string ServerNameOrAddress = "" {
@@ -128,4 +131,7 @@ include "tr181-pcp_outboundmapping.odl";
 
     on event regexp("dm:object-changed") call server_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.$" && contains("parameters.Enable")';
+
+    on event regexp("dm:object-changed") call server_nameoraddress_changed
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.$" && contains("parameters.ServerNameOrAddress")';
 }

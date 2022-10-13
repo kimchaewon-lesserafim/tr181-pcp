@@ -102,6 +102,11 @@ typedef struct {
 static amxm_module_t* mod = NULL;
 static amxc_htable_t servers;    // list of server_t
 
+static void map_it_delete(UNUSED const char* key, amxc_htable_it_t* it) {
+    map_t* m = (map_t*) amxc_container_of(it, map_t, it);
+    free(m);
+}
+
 static inline unsigned int to_milliseconds(struct timeval* tv) {
     return (tv->tv_sec * (unsigned int) 1000) + (tv->tv_usec / 1000);
 }
@@ -152,6 +157,8 @@ exit:
 static int sock_pton(const char* hostname, const char* port, struct sockaddr* sa) {
     struct addrinfo hints;
     struct addrinfo* result = NULL;
+    struct addrinfo* rp4 = NULL;
+    struct addrinfo* rp6 = NULL;
     int rv = -1;
 
     memset(&hints, 0, sizeof hints);
@@ -160,13 +167,24 @@ static int sock_pton(const char* hostname, const char* port, struct sockaddr* sa
     hints.ai_flags = AI_V4MAPPED;
 
     rv = getaddrinfo(hostname, port, &hints, &result);
-    when_false(rv == 0, exit);
+    when_false_trace(rv == 0, exit, ERROR, "Failed to resolve hostname[%s]", hostname);
 
     for(struct addrinfo* rp = result; rp != NULL; rp = rp->ai_next) {
-        if((rp->ai_family == AF_INET) || (rp->ai_family == AF_INET6)) {
-            memcpy(sa, rp->ai_addr, rp->ai_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6));
+        if((rp6 == NULL) && (rp->ai_family == AF_INET6)) {
+            rp6 = rp;
             break;
         }
+        if((rp4 == NULL) && (rp->ai_family == AF_INET)) {
+            rp4 = rp;
+        }
+    }
+
+    if(rp6 != NULL) {
+        memcpy(sa, rp6->ai_addr, sizeof(struct sockaddr_in6));
+    } else if(rp4 != NULL) {
+        memcpy(sa, rp4->ai_addr, sizeof(struct sockaddr_in));
+    } else {
+        SAH_TRACEZ_ERROR(ME, "No valid ip address for hostname[%s]", hostname);
     }
 
     freeaddrinfo(result);
@@ -175,12 +193,14 @@ exit:
     return rv;
 }
 
-static void add_map(server_t* s, map_t* m, amxc_var_t* args) {
+static bool add_map(server_t* s, map_t* m, amxc_var_t* args) {
     int32_t protocol = GETP_INT32(args, "protocol");
     uint32_t lifetime = GETP_UINT32(args, "lifetime");
     amxc_var_t* var = GETP_ARG(args, "port");
+    const char* thirdparty_addr = GETP_CHAR(args, "thirdparty_address");
     const char* hostname = "0.0.0.0"; // todo ?
     struct sockaddr_storage sa;
+    bool rv = false;
 
     when_false_trace((0 == amxc_var_cast(var, AMXC_VAR_ID_CSTRING)), exit, ERROR, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
 
@@ -192,20 +212,51 @@ static void add_map(server_t* s, map_t* m, amxc_var_t* args) {
                            protocol != -1 ? protocol : 0,
                            lifetime,
                            m);
+    when_null_trace(m->flow, exit, ERROR, "Failed to add new flow");
 
     amxc_var_for_each(filter, GETP_ARG(args, "filter")) {
         var = GETP_ARG(filter, "port");
         if(0 != amxc_var_cast(var, AMXC_VAR_ID_CSTRING)) {
             SAH_TRACEZ_ERROR(ME, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
+            pcp_close_flow(m->flow);
+            pcp_delete_flow(m->flow);
+            m->flow = NULL;
+            goto exit;
         }
         sock_pton(GETP_CHAR(filter, "ipaddress"), GETP_CHAR(var, NULL), (struct sockaddr*) &sa);
         pcp_flow_set_filter_opt(m->flow, (struct sockaddr*) &sa, GETP_INT32(filter, "prefix"));
     }
 
+    if(!string_empty(thirdparty_addr)) {
+        int pton_rv = -1;
+        struct sockaddr_in* psa = (struct sockaddr_in*) &sa;
+        struct sockaddr_in6* psa6 = (struct sockaddr_in6*) &sa;
+
+        memset(&sa, 0, sizeof(struct sockaddr_storage));
+
+        pton_rv = inet_pton(AF_INET6, thirdparty_addr, &psa6->sin6_addr);
+        if(rv == 1) {
+            sa.ss_family = AF_INET6;
+        } else {
+            pton_rv = inet_pton(AF_INET, thirdparty_addr, &psa->sin_addr);
+            sa.ss_family = AF_INET;
+        }
+        if(pton_rv != 1) {
+            SAH_TRACEZ_ERROR(ME, "Option third party: bad address[%s]", thirdparty_addr);
+            pcp_close_flow(m->flow);
+            pcp_delete_flow(m->flow);
+            m->flow = NULL;
+            goto exit;
+        } else {
+            pcp_flow_set_3rd_party_opt(m->flow, (struct sockaddr*) &sa);
+        }
+    }
+
     pcp_flow_set_user_data(m->flow, m);
+    rv = true;
 
 exit:
-    return;
+    return rv;
 }
 
 static void timeout_cb(UNUSED amxp_timer_t* const timer, void* data) {
@@ -327,14 +378,19 @@ static int modpcp_map_add(UNUSED const char* function_name,
     if(m == NULL) {
         m = calloc(1, sizeof(map_t));
         amxc_htable_insert(&s->maps, mid, &m->it);
-    } else {
+    } else if(m->flow != NULL) {
         // send PCP message with lifetime set to 0
         pcp_close_flow(m->flow);
         pcp_delete_flow(m->flow);
         m->flow = NULL;
     }
 
-    add_map(s, m, map);
+    if(!add_map(s, m, map)) {
+        SAH_TRACEZ_WARNING(ME, "Failed to send MAP request for map[%s]", mid);
+        amxc_htable_it_clean(&m->it, map_it_delete);
+        m = NULL;
+        goto exit;
+    }
 
     // to send MAP request
     handle_pcp_events_and_start_timer(s);
@@ -366,9 +422,7 @@ static int modpcp_map_remove(UNUSED const char* function_name,
     pcp_close_flow(m->flow);
     pcp_delete_flow(m->flow);
     m->flow = NULL;
-
-    amxc_htable_it_clean(&m->it, NULL);
-    free(m);
+    amxc_htable_it_clean(&m->it, map_it_delete);
     m = NULL;
 
 exit:
@@ -383,7 +437,6 @@ static int modpcp_server_add(UNUSED const char* function_name,
     const char* cid = GETP_CHAR(args, "server.client-id");
     const char* hostname = GETP_CHAR(args, "server.ipaddress");
     amxc_var_t* var = GETP_ARG(args, "server.port");
-
     struct sockaddr_storage sa;
 
     when_false_trace(0 == amxc_var_cast(var, AMXC_VAR_ID_CSTRING), exit, ERROR, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
@@ -404,9 +457,13 @@ static int modpcp_server_add(UNUSED const char* function_name,
 
         m = calloc(1, sizeof(map_t));
 
-        add_map(s, m, map);
-
-        amxc_htable_insert(&s->maps, id, &m->it);
+        if(!add_map(s, m, map)) {
+            SAH_TRACEZ_WARNING(ME, "Failed to send MAP request for map[%s]", id);
+            amxc_htable_it_clean(&m->it, map_it_delete);
+            m = NULL;
+        } else {
+            amxc_htable_insert(&s->maps, id, &m->it);
+        }
     }
 
     pcp_set_flow_change_cb(s->pcp_ctx, flow_change_notify, s);
@@ -434,11 +491,6 @@ static void remove_from_event_loop(server_t* s) {
 
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
-}
-
-static void map_it_delete(UNUSED const char* key, amxc_htable_it_t* it) {
-    map_t* m = amxc_container_of(it, map_t, it);
-    free(m);
 }
 
 static void server_it_delete(UNUSED const char* key, amxc_htable_it_t* it) {
@@ -488,7 +540,7 @@ static int modpcp_supported_versions(UNUSED const char* function_name,
 static int modpcp_supported_options(UNUSED const char* function_name,
                                     UNUSED amxc_var_t* args,
                                     amxc_var_t* ret) {
-    amxc_var_set(cstring_t, ret, "3"); // 3 = filter
+    amxc_var_set(cstring_t, ret, "1,3"); // 1 = third party, 3 = filter
 
     return 0;
 }

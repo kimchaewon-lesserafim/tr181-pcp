@@ -100,6 +100,7 @@ amxd_status_t _server_destroy(amxd_object_t* obj,
                               UNUSED amxc_var_t* const retval,
                               UNUSED void* priv) {
     amxd_status_t status = amxd_status_unknown_error;
+    server_t* server = (server_t*) obj->priv;
 
     when_true_status(reason != action_object_destroy,
                      exit,
@@ -110,6 +111,9 @@ amxd_status_t _server_destroy(amxd_object_t* obj,
                      status = amxd_status_ok);
 
     disable_server(NULL, obj, NULL);
+
+    pcp_cancel_getaddrinfo(server);
+    FREE(obj->priv);
 
     status = amxd_status_ok;
 exit:

@@ -1,5 +1,5 @@
 variables:
-  BUILD_DEPS: libamxb libamxc libamxp libamxd libamxo libamxm sah-lib-sahtrace-dev libnetmodel
+  BUILD_DEPS: libamxb libamxc libamxp libamxd libamxo libamxm sah-lib-sahtrace-dev libnetmodel libc-ares-dev
   BUILD_TARGET: tr181-pcp
   COMPONENT_EXTRA_TOOLS: "amxo-cg amxo-xml-to"
 

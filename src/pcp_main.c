@@ -59,6 +59,7 @@
 ****************************************************************************/
 
 #include <string.h>
+#include <ares.h>
 
 #include "pcp.h"
 #include "dm_pcp.h"
@@ -76,7 +77,7 @@ amxd_dm_t* get_dm(void) {
     return pcp_dm;
 }
 
-static amxo_parser_t* get_parser(void) {
+amxo_parser_t* get_parser(void) {
     return pcp_parser;
 }
 
@@ -250,6 +251,7 @@ static int init(amxd_dm_t* dm, amxo_parser_t* parser) {
     pcp_dm = dm;
     pcp_parser = parser;
     netmodel_initialize();
+    ares_library_init(ARES_LIB_INIT_ALL);
     amxc_var_init(&read_handlers);
     amxc_var_set_type(&read_handlers, AMXC_VAR_ID_HTABLE);
     load_mod_core();
@@ -261,6 +263,7 @@ static int init(amxd_dm_t* dm, amxo_parser_t* parser) {
 static int cleanup(void) {
     amxm_close_all();
     amxc_var_clean(&read_handlers);
+    ares_library_cleanup();
     netmodel_cleanup();
     pcp_dm = NULL;
     pcp_parser = NULL;

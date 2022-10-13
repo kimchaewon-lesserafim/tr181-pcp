@@ -61,6 +61,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <arpa/inet.h>
 
 #include "pcp.h"
 #include "dm_pcp.h"
@@ -73,6 +74,53 @@
 #define PCP_SERVER_PORT 5351
 #define NO_LONGER_ENABLED true
 #define DHCPV6_OPTION_AFTR 64
+
+#define GET_OBJECT_PP(X) amxd_object_findf(X, ".^.^");
+#define get_client_by_server GET_OBJECT_PP
+#define get_server_by_mapping GET_OBJECT_PP
+#define get_mapping_by_filter GET_OBJECT_PP
+
+typedef enum {
+    ORIGIN_UNKNOWN = 0,
+    ORIGIN_DHCPV4,
+    ORIGIN_DHCPV6,
+    ORIGIN_STATIC,
+} origin_t;
+
+static void parse_nameoraddress(server_t* server, const char* nameoraddress);
+
+static origin_t origin_of(const char* origin_str) {
+    origin_t origin = ORIGIN_UNKNOWN;
+
+    when_str_empty_trace(origin_str, exit, ERROR, "Origin should not be empty");
+
+    if(strcmp(origin_str, "DHCPv6") == 0) {
+        origin = ORIGIN_DHCPV6;
+    } else if(strcmp(origin_str, "DHCPv4") == 0) {
+        origin = ORIGIN_DHCPV4;
+    } else if(strcmp(origin_str, "Static") == 0) {
+        origin = ORIGIN_STATIC;
+    } else {
+        SAH_TRACEZ_ERROR(ME, "Unknown origin[%s]", origin_str);
+    }
+
+exit:
+    return origin;
+}
+
+static bool is_ipaddress(const char* address) {
+    bool rv = false;
+    struct sockaddr_storage sa;
+    struct sockaddr_in* sa4 = (struct sockaddr_in*) &sa;
+    struct sockaddr_in6* sa6 = (struct sockaddr_in6*) &sa;
+
+    rv = 1 == inet_pton(AF_INET6, address, &sa6->sin6_addr);
+    when_true(rv, exit);
+    rv = 1 == inet_pton(AF_INET, address, &sa4->sin_addr);
+
+exit:
+    return rv;
+}
 
 const char* pcpstatus_to_str(enum pcp_status pcpstatus) {
     const char* status = NULL;
@@ -126,53 +174,71 @@ static int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void
     uint32_t lifetime = amxd_object_get_value(uint32_t, instance, "Lifetime", NULL);
     uint32_t port = amxd_object_get_value(uint32_t, instance, "InternalPort", NULL);
     int32_t protocol = amxd_object_get_value(int32_t, instance, "ProtocolNumber", NULL);
-    // todo SuggestedExternalIPAddress, SuggestedExternalPort(Range), ThirdPartyAddress
+    char* thirdparty_address = amxd_object_get_value(cstring_t, instance, "ThirdPartyAddress", NULL);
+    // todo SuggestedExternalIPAddress, SuggestedExternalPort(Range)
 
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
     amxc_var_add_key(cstring_t, subvar, "id", name(instance));
     amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
+    if(!string_empty(thirdparty_address)) {
+        var = amxc_var_add_new_key(subvar, "thirdparty_address");
+        amxc_var_push(cstring_t, var, thirdparty_address);
+        thirdparty_address = NULL;
+    }
 
     subsubvar = amxc_var_add_key(amxc_llist_t, subvar, "filter", NULL);
     amxd_object_for_all(instance, "Filter.*", append_filter, subsubvar);
+
+    FREE(thirdparty_address);
+
     return 0;
 }
 
-static int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED void* priv) {
-    amxd_object_t* client_obj = amxd_object_findf(instance, ".^.^");
+int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED void* priv) {
+    amxd_object_t* client_obj = get_client_by_server(server_obj);
+    server_t* server = (server_t*) server_obj->priv;
     amxc_var_t args;
     amxc_var_t ret;
     amxc_var_t* var = NULL;
     uint32_t version = amxd_object_get_value(uint32_t, amxd_dm_findf(get_dm(), "PCP."), "PreferredVersion", NULL);
-    char* address = amxd_object_get_value(cstring_t, instance, "ServerNameOrAddress", NULL);
+    char* address = amxd_object_get_value(cstring_t, server_obj, "ServerAddressInUse", NULL);
     int rv = -1;
 
-    SAH_TRACEZ_NOTICE(ME, "Enable server[%s]", name(instance));
+    SAH_TRACEZ_NOTICE(ME, "Enable server[%s]", name(server_obj));
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
 
-    when_str_empty_trace(address, exit, INFO, "Server[%s] is waiting for ServerNameOrAddress", name(instance));
+    if(string_empty(address)) {
+        SAH_TRACEZ_INFO(ME, "Server[%s] is waiting for ServerAddressInUse", name(server_obj));
+        if(!pcp_is_waiting_for_getaddrinfo(server)) {
+            char* nameoraddress = amxd_object_get_value(cstring_t, server_obj, "ServerNameOrAddress", NULL);
+            parse_nameoraddress(server, nameoraddress);
+            FREE(nameoraddress);
+            goto exit;
+        }
+    }
 
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
     var = amxc_var_add_key(amxc_htable_t, &args, "server", NULL);
-    amxc_var_add_key(cstring_t, var, "id", name(instance));
+    amxc_var_add_key(cstring_t, var, "id", name(server_obj));
     amxc_var_add_key(cstring_t, var, "client-id", name(client_obj));
     amxc_var_add_key(uint32_t, var, "version", version);
     amxc_var_add_key(cstring_t, var, "ipaddress", address);
     amxc_var_add_key(uint32_t, var, "port", PCP_SERVER_PORT);
 
     var = amxc_var_add_key(amxc_llist_t, &args, "map", NULL);
-    amxd_object_for_all(instance, "InboundMapping.[Enable==true]", append_map, var);
+    amxd_object_for_all(server_obj, "InboundMapping.[Enable==true]", append_map, var);
 
     rv = amxm_execute_function("pcp", "pcp", "server-add", &args, &ret);
     if(rv != 0) {
         SAH_TRACEZ_ERROR(ME, "Failed to execute mod[pcp] func[server-add]");
     }
 
-    set_status(instance, PCP_SUCCESS);
+    set_status(server_obj, PCP_SUCCESS);
 
 exit:
     amxc_var_clean(&args);
@@ -200,6 +266,7 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     amxc_var_t* var = NULL;
     amxd_trans_t trans;
     struct tss_priv data = {&trans, "Disabled"};
+    server_t* server = (server_t*) instance->priv;
     int rv = -1;
 
     SAH_TRACEZ_NOTICE(ME, "Disable server[%s]", name(instance));
@@ -220,8 +287,12 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     }
 
     trans_set_status(NULL, instance, &data);
+    amxd_trans_select_object(&trans, instance);
+    amxd_trans_set_value(cstring_t, &trans, "ServerAddressInUse", "");
     amxd_object_for_all(instance, "InboundMapping.[Enable==true].", trans_set_status, &data);
     amxd_trans_apply(&trans, get_dm());
+
+    pcp_cancel_getaddrinfo(server);
 
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
@@ -230,13 +301,13 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     return 0;
 }
 
-struct tsa_priv {
+struct tsn_priv {
     amxd_trans_t* trans;
     const char* name;
 };
 
-static int trans_set_address(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
-    struct tsa_priv* data = (struct tsa_priv*) priv;
+static int trans_set_nameoraddress(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
+    struct tsn_priv* data = (struct tsn_priv*) priv;
     amxd_trans_select_object(data->trans, instance);
     amxd_trans_set_value(cstring_t, data->trans, "ServerNameOrAddress", data->name);
     return 0;
@@ -247,7 +318,7 @@ static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_
     const char* aftr_name = GET_CHAR(result, NULL);
     int rv = amxd_status_unknown_error;
     amxd_trans_t trans;
-    struct tsa_priv data = {&trans, ""};
+    struct tsn_priv data = {&trans, ""};
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -257,7 +328,7 @@ static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_
     SAH_TRACEZ_INFO(ME, "DHCPv6 option AFTR_NAME changed from[%s] to[%s]", cfg->dhcpv6_option_aftr, aftr_name);
 
     if(string_empty(aftr_name)) {
-        amxd_object_for_all(cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_address, &data);
+        amxd_object_for_all(cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
             SAH_TRACEZ_WARNING(ME, "Transaction failed");
@@ -271,14 +342,14 @@ static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_
         cfg->dhcpv6_option_aftr = strdup(aftr_name);
 
         data.name = aftr_name;
-        amxd_object_for_all(cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_address, &data);
+        amxd_object_for_all(cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
             SAH_TRACEZ_WARNING(ME, "Transaction failed");
         }
 
         // todo what if servers already enabled?
-        amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin=='DHCPv6'].", enable_server, cfg);
+        amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin=='DHCPv6'].", enable_server, NULL);
     }
 
 exit:
@@ -299,7 +370,7 @@ static void enable_all(client_t* cfg) {
         }
     }
 
-    amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin=='Static'].", enable_server, cfg);
+    amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin!='DHCPv6'].", enable_server, NULL);
 
     set_status(cfg->client_object, PCP_SUCCESS);
 }
@@ -355,7 +426,7 @@ exit:
 void deactivate_client(client_t* pcp_cfg) {
     int rv = amxd_status_unknown_error;
     amxd_trans_t trans;
-    struct tsa_priv data = {&trans, ""};
+    struct tsn_priv data = {&trans, ""};
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -366,7 +437,7 @@ void deactivate_client(client_t* pcp_cfg) {
     CLOSE_QUERY(pcp_cfg->isup_query);
     CLOSE_QUERY(pcp_cfg->dhcpv6_query);
 
-    amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_address, &data);
+    amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
     rv = amxd_trans_apply(&trans, get_dm());
     if(rv != amxd_status_ok) {
         SAH_TRACEZ_WARNING(ME, "Transaction failed");
@@ -407,7 +478,7 @@ exit:
     return;
 }
 
-static bool get_ip_address_info(client_t* pcp_cfg, const char* name) {
+static bool get_netdevname(client_t* pcp_cfg, const char* name) {
     if(string_empty(name)) {
         SAH_TRACEZ_NOTICE(ME, "Interface name is NULL");
         FREE(pcp_cfg->interface);
@@ -457,7 +528,7 @@ static int new_client(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED vo
         if(name != NULL) {
             pcp_cfg->netmodel_interface = name;
             name = NULL;
-            get_ip_address_info(pcp_cfg, pcp_cfg->netmodel_interface);
+            get_netdevname(pcp_cfg, pcp_cfg->netmodel_interface);
         }
         FREE(name);
     }
@@ -500,12 +571,112 @@ void _client_changed(UNUSED const char* const sig_name,
             /* only execute this if the name is changing */
             FREE(pcp_cfg->netmodel_interface);
             pcp_cfg->netmodel_interface = strdup(name);
-            get_ip_address_info(pcp_cfg, name);
+            get_netdevname(pcp_cfg, name);
         }
     } else {
         FREE(pcp_cfg->netmodel_interface);
     }
     FREE(name);
+}
+
+static inline bool client_is_ready(client_t* pcp_cfg) {
+    return pcp_cfg == NULL ? false : pcp_cfg->enable && (pcp_cfg->status == PCP_SUCCESS);
+}
+
+static inline const char* aftr_name(client_t* pcp_cfg) {
+    return pcp_cfg->dhcpv6_option_aftr;
+}
+
+int update_data_model_with_addrinfo(server_t* server) {
+    amxd_trans_t trans;
+    amxc_var_t* first = NULL;
+    amxc_string_t csv_list;
+    int rv = amxd_status_unknown_error;
+    int count = 0;
+    int ttl = 0;
+
+    amxc_string_init(&csv_list, 0);
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&trans, server->object);
+
+    // todo check if current ServerAddressInUse is in server->addrinfo and make it the first item?
+
+    amxc_var_for_each(var, server->addrinfo) {
+        const char* address = GET_CHAR(var, "address");
+        if(first == NULL) {
+            first = var;
+            amxd_trans_set_value(cstring_t, &trans, "ServerAddressInUse", address);
+            continue;
+        }
+        if(count == 0) {
+            amxc_string_set(&csv_list, address);
+        } else {
+            amxc_string_appendf(&csv_list, ",%s", address);
+        }
+        count++;
+    }
+    amxd_trans_set_value(cstring_t, &trans, "AdditionalServerAddresses", amxc_string_get(&csv_list, 0));
+    rv = amxd_trans_apply(&trans, get_dm());
+    when_false_trace(rv == amxd_status_ok, exit, WARNING, "Transaction failed");
+
+    ttl = GET_INT32(first, "ttl");
+exit:
+    amxd_trans_clean(&trans);
+    amxc_string_clean(&csv_list);
+    return ttl;
+}
+
+static void parse_nameoraddress(server_t* server, const char* nameoraddress) {
+    amxd_object_t* client_obj = get_client_by_server(server->object);
+    client_t* pcp_cfg = (client_t*) client_obj->priv;
+    amxd_trans_t trans;
+    int rv = amxd_status_unknown_error;
+
+    amxd_trans_init(&trans);
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&trans, server->object);
+
+    when_str_empty(nameoraddress, exit); // todo allow empty string?
+    when_false_trace(client_is_ready(pcp_cfg), exit, INFO, "Client not ready");
+
+    if(is_ipaddress(nameoraddress)) {
+        bool enable = amxd_object_get_value(bool, server->object, "Enable", NULL);
+
+        if(enable) {
+            pcp_cancel_getaddrinfo(server);
+
+            amxd_trans_set_value(cstring_t, &trans, "ServerAddressInUse", nameoraddress);
+            rv = amxd_trans_apply(&trans, get_dm());
+            if(rv != amxd_status_ok) {
+                SAH_TRACEZ_WARNING(ME, "Transaction failed");
+            }
+
+            enable_server(NULL, server->object, NULL);
+        }
+    } else {
+        amxd_trans_set_value(cstring_t, &trans, "ServerAddressInUse", "");
+        rv = amxd_trans_apply(&trans, get_dm());
+        if(rv != amxd_status_ok) {
+            SAH_TRACEZ_WARNING(ME, "Transaction failed");
+        }
+        pcp_cancel_getaddrinfo(server);
+
+        pcp_getaddrinfo(server, nameoraddress);
+    }
+
+exit:
+    amxd_trans_clean(&trans);
+}
+
+static int new_server(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
+    server_t* server = NULL;
+
+    server = (server_t*) calloc(1, sizeof(server_t));
+    server->object = obj;
+    obj->priv = server;
+
+    return 0;
 }
 
 void _server_added(UNUSED const char* const sig_name,
@@ -514,31 +685,44 @@ void _server_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* server_obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
     amxd_object_t* client_obj = NULL;
+    origin_t origin = origin_of(GETP_CHAR(data, "parameters.Origin"));
     client_t* pcp_cfg = NULL;
+    server_t* server = NULL;
     bool enable = amxd_object_get_value(bool, server_obj, "Enable", NULL);
 
+    new_server(NULL, server_obj, NULL);
+    server = (server_t*) server_obj->priv;
+
     when_false(enable, exit);
+
+    if(origin != ORIGIN_STATIC) {
+        amxd_param_t* param = amxd_object_get_param_def(server_obj, "ServerNameOrAddress");
+        amxd_param_set_attr(param, amxd_pattr_persistent, false);
+    }
 
     client_obj = amxd_object_findf(templ, ".^");
     pcp_cfg = (client_t*) client_obj->priv;
 
-    if(pcp_cfg->enable && (pcp_cfg->status == PCP_SUCCESS)) {
-        const char* origin = GETP_CHAR(data, "parameters.Origin");
-        if((strcmp(origin, "DHCPv6") == 0) && !string_empty(pcp_cfg->dhcpv6_option_aftr)) {
-            int rv = amxd_status_unknown_error;
-            amxd_trans_t trans;
-            struct tsa_priv tsadata = {&trans, pcp_cfg->dhcpv6_option_aftr};
+    when_false_trace(client_is_ready(pcp_cfg), exit, INFO, "Client not ready");
 
-            amxd_trans_init(&trans);
-            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-            trans_set_address(NULL, server_obj, &tsadata);
-            rv = amxd_trans_apply(&trans, get_dm());
-            if(rv != amxd_status_ok) {
-                SAH_TRACEZ_WARNING(ME, "Transaction failed");
-            }
-            amxd_trans_clean(&trans);
+    if(origin == ORIGIN_DHCPV6) {
+        int rv = amxd_status_unknown_error;
+        amxd_trans_t trans;
+
+        when_str_empty_trace(aftr_name(pcp_cfg), exit, INFO, "Waiting for dhcpv6 option 64 AFTR_NAME");
+
+        amxd_trans_init(&trans);
+        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+        amxd_trans_select_object(&trans, server_obj);
+        amxd_trans_set_value(cstring_t, &trans, "ServerNameOrAddress", pcp_cfg->dhcpv6_option_aftr);
+        rv = amxd_trans_apply(&trans, get_dm());
+        if(rv != amxd_status_ok) {
+            SAH_TRACEZ_WARNING(ME, "Transaction failed");
         }
-        enable_server(NULL, server_obj, pcp_cfg);
+        amxd_trans_clean(&trans);
+    } else {
+        const char* nameoraddress = GETP_CHAR(data, "parameters.ServerNameOrAddress");
+        parse_nameoraddress(server, nameoraddress);
     }
 
 exit:
@@ -549,16 +733,16 @@ void _server_changed(UNUSED const char* const sig_name,
                      const amxc_var_t* const data,
                      UNUSED void* const priv) {
     amxd_object_t* server_obj = amxd_dm_signal_get_object(get_dm(), data);
-    amxd_object_t* client_obj = amxd_object_findf(server_obj, ".^.^");
+    amxd_object_t* client_obj = get_client_by_server(server_obj);
     client_t* pcp_cfg = (client_t*) client_obj->priv;
     bool is_enabling = false;
 
-    when_false(pcp_cfg->enable && (pcp_cfg->status == PCP_SUCCESS), exit);
+    when_false_trace(client_is_ready(pcp_cfg), exit, INFO, "Client not ready");
 
     is_enabling = GETP_BOOL(data, "parameters.Enable.to");
 
     if(is_enabling) {
-        enable_server(NULL, server_obj, pcp_cfg);
+        enable_server(NULL, server_obj, NULL);
     } else {
         disable_server(NULL, server_obj, pcp_cfg);
     }
@@ -567,9 +751,22 @@ exit:
     return;
 }
 
+void _server_nameoraddress_changed(UNUSED const char* const sig_name,
+                                   const amxc_var_t* const data,
+                                   UNUSED void* const priv) {
+    amxd_object_t* server_obj = amxd_dm_signal_get_object(get_dm(), data);
+    server_t* server = (server_t*) server_obj->priv;
+    const char* to = GETP_CHAR(data, "parameters.ServerNameOrAddress.to");
+    const char* from = GETP_CHAR(data, "parameters.ServerNameOrAddress.from");
+
+    SAH_TRACEZ_INFO(ME, "ServerNameOrAddress changed to[%s] from[%s]", to, from);
+
+    parse_nameoraddress(server, to);
+}
+
 void add_inboundmaping(amxd_object_t* obj) {
-    amxd_object_t* server_obj = amxd_object_findf(obj, ".^.^");
-    amxd_object_t* client_obj = amxd_object_findf(server_obj, ".^.^");
+    amxd_object_t* server_obj = get_server_by_mapping(obj);
+    amxd_object_t* client_obj = get_client_by_server(server_obj);
     amxc_var_t args;
     amxc_var_t ret;
     amxc_var_t* var = NULL;
@@ -602,8 +799,8 @@ exit:
 }
 
 void remove_inboundmaping(amxd_object_t* obj, bool enable) {
-    amxd_object_t* server_obj = amxd_object_findf(obj, ".^.^");
-    amxd_object_t* client_obj = amxd_object_findf(server_obj, ".^.^");
+    amxd_object_t* server_obj = get_server_by_mapping(obj);
+    amxd_object_t* client_obj = get_client_by_server(server_obj);
     amxc_var_t args;
     amxc_var_t ret;
     amxc_var_t* var = NULL;
@@ -670,7 +867,7 @@ void _filter_changed(UNUSED const char* const sig_name,
                      const amxc_var_t* const data,
                      UNUSED void* const priv) {
     amxd_object_t* filter_obj = amxd_dm_signal_get_object(get_dm(), data);
-    amxd_object_t* map_obj = amxd_object_findf(filter_obj, ".^.^");
+    amxd_object_t* map_obj = get_mapping_by_filter(filter_obj);
 
     add_inboundmaping(map_obj);
 }
@@ -680,6 +877,7 @@ void _app_start(UNUSED const char* const sig_name,
                 UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_findf(get_dm(), "PCP.Client");
 
+    amxd_object_for_all(obj, "*.Server.*", new_server, NULL);
     amxd_object_for_all(obj, "*", new_client, NULL);
 }
 
