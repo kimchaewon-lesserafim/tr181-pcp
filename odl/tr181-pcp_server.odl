@@ -36,8 +36,9 @@
              * Method used to assign ServerNameOrAddress and create this table entry.
              * Enumeration of:
              *   DHCPv4 (ServerNameOrAddress is an IPv4 address that was received via OPTION_V4_PCP_SERVER)
-             *   DHCPv6 (ServerNameOrAddress is an IPv6 address that was received via OPTION_V6_PCP_SERVER)
+             *   DHCPv6 (ServerNameOrAddress is an FQDN that was received via OPTION_V6_AFTR_NAME)
              *   Static (ServerNameOrAddress is an FQDN, IPv4 address or IPv6 address that was created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
+             * DHCPv4 is not supported.
              * @version 1.0
              */
             %persistent %read-only string Origin = "Static" {
@@ -73,18 +74,21 @@
             %read-only string ExternalIPAddress = "";
 
             /**
+             * Not supported.
              * This is the version of PCP resulting from client-server Version Negotiation.
              * @version 1.0
              */
             %read-only uint32 CurrentVersion = 0;
 
             /**
+             * Not supported.
              * Indicates the maximum number of inbound filters allowed to be associated with a mapping entry on this server.
              * @version 1.0
              */
             %persistent uint32 MaximumFilters = 0;  
 
             /**
+             * Not supported.
              * Indicates the maximum number of ports allocated to this PCP Client on this server.
              * A value of 0 means that there is no limitation.
              * @version 1.0
@@ -92,12 +96,14 @@
             %persistent uint32 PortQuota = 0;
 
             /**
+             * Not supported.
              * Indicates the preferred lifetime (in seconds) to be used for mappings with this server when no preference is selected by an application/user.
              * @version 1.0
              */
             %persistent uint32 PreferredLifetime = 0;
 
             /**
+             * Not supported.
              * Comma-separated list of strings. Indicates the capabilities supported by the PCP Server.
              * Each list item is an enumeration of:
              *   NAT44

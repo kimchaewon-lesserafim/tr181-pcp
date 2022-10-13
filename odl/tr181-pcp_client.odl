@@ -24,6 +24,7 @@
             %persistent bool Enable = true;
 
             /**
+             * The value MUST be the Path Name of the interface stack instance representing the WAN interface this client operates on.
              * @version 1.0
              */
             %persistent %read-only string WANInterface = "";
@@ -37,17 +38,20 @@
 
             /**
              * Enables or disables the MAP OpCode.
+             * Always true.
              * @version 1.0
              */
             %persistent bool MAPEnable = true;
 
             /**
+             * Not supported.
              * Enables or disables the PEER OpCode.
              * @version 1.0
              */
             %persistent bool PEEREnable = false;
 
             /**
+             * Not supported.
              * Enables or disables the ANNOUNCE OpCode.
              * When false the PCP Client does not support unsolicited ANNOUNCE messages.
              * @version 1.0
@@ -56,41 +60,47 @@
 
             /**
              * Enables or disables the THIRD_PARTY Option.
+             * Always true, third party option is added when PCP.Client.\{i\}.Server.\{i\}.InboundMapping.\{i\}.ThirdPartyAddress is not an empty string.
              * @version 1.0
              */
-            %persistent bool THIRDPARTYEnable = false;
+            %persistent bool THIRDPARTYEnable = true;
 
             /**
              * Indicates whether THIRD_PARTY Option is enabled or not.
              * Enumeration of: Disabled, Enabled, Error.
              * @version 1.0
              */
-            %read-only string THIRDPARTYStatus = "Disabled";
+            %read-only string THIRDPARTYStatus = "Enabled";
 
             /**
              * Enables or disables the FILTER option.
+             * Always true, filter option is added when there are PCP.Client.\{i\}.Server.\{i\}.InboundMapping.\{i\}.Filter. instances.
              * @version 1.0
              */
             %persistent bool FILTEREnable = true;
 
             /**
+             * Not supported.
              * Properties for the Port Control Protocol (PCP) Proxy
              * @version 1.0
              */
             %persistent object PCPProxy {
                 /**
+                 * Not supported.
                  * Enables or disables the PCP Proxy for this PCP Client.
                  * @version 1.0
                  */
                 %persistent bool Enable = false;
 
                 /**
+                 * Not supported.
                  * A string identifying the highest version of PCP that the proxy supports.
                  * @version 1.0
                  */
                 %read-only uint32 HighestVersion = 0;
 
                 /**
+                 * Not supported.
                  * The status of the PCP Proxy for this PCP Client.
                  * Enumeration of: Disabled, Enabled, Error.
                  * @version 1.0
@@ -99,17 +109,20 @@
             }
 
             /**
+             * Not supported.
              * Properties for the interworking function between UPnP IGD (Internet Gateway Device) and PCP, as specified in [RFC6970].
              * @version 1.0
              */
             %persistent object UPnPIWF {
                 /**
+                 * Not supported.
                  * Enables or disables the UPnP IGD-PCP Interworking Function for this PCP Client.
                  * @version 1.0
                  */
                 %persistent bool Enable = false;
 
                 /**
+                 * Not supported.
                  * The status of the UPnP IGD-PCP Interworking Function for this PCP Client.
                  * Enumeration of: Disabled, Enabled, Error.
                  * @version 1.0

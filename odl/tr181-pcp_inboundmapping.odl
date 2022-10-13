@@ -38,6 +38,7 @@
             %read-only string Status = "Disabled";
 
             /**
+             * Not supported.
              * Provides the PCP error code when Status is Error_PCPErrorCodeReceived.
              * Error code values are defined in [Section 7.4/RFC6887].
              * @version 1.0
@@ -65,6 +66,7 @@
             %persistent uint32 Lifetime = 0;
 
             /**
+             * Not supported.
              * The external IPv4 or IPv6 Address that the PCP-controlled device will listen on for incoming packets to be forwarded to the PCP Client.
              * This is useful for refreshing an Inbound Mapping, especially after the PCP Server loses state.
              * If the PCP client does not know the external address, or does not have a preference, it MUST use an empty string.
@@ -75,6 +77,7 @@
             }
 
             /**
+             * Not supported.
              * The external port (or the first port of a range of external ports) that the PCP-controlled device will listen on for incoming packets.
              * Those inbound packets will be forwarded to InternalPort. If the PCP client does not know the external port, or does not have a preference, it MUST use 0.
              * This is useful for refreshing an Inbound Mapping, especially after the PCP Server loses state.
@@ -84,6 +87,7 @@
             %persistent uint32 SuggestedExternalPort = 0;
 
             /**
+             * Not supported.
              * Indicates the last port of the external port range that starts with SuggestedExternalPort.
              * If an external port range is specified, then the behavior described for SuggestedExternalPort applies to all ports within the range.
              * A value of zero (0) indicates that no external port range is specified, i.e. that the range consists only of SuggestedExternalPort.
@@ -143,6 +147,7 @@
             %read-only uint32 AssignedExternalPort = 0;
 
             /**
+             * Not supported.
              * Indicates the last port of the external port range that starts with AssignedExternalPort.
              * If an external port range is specified, then the behavior described for AssignedExternalPort applies to all ports within the range.
              * A value of zero (0) indicates that no external port range is specified, i.e. that the range consists only of AssignedExternalPort.
@@ -189,6 +194,7 @@
                 %persistent uint32 RemotePort = 0;
 
                 /**
+                 * Not supported.
                  * Indicates the last port of the remote port range that starts with RemotePort.
                  * If an external port range is specified, then the behavior described for RemotePort applies to all ports within the range.
                  * A value of zero (0) indicates that no remote port range is specified, i.e. that the range consists only of RemotePort.
