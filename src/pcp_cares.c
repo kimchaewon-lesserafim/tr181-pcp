@@ -211,7 +211,7 @@ void pcp_getaddrinfo(server_t* server, const char* nameoraddress) {
 
     memset(&hints, 0, sizeof(struct ares_addrinfo_hints));
 
-    hints.ai_family = AF_UNSPEC;
+    hints.ai_family = AF_INET6;
     hints.ai_socktype = SOCK_DGRAM;
     hints.ai_flags = ARES_AI_NOSORT;
 
