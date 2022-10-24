@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.4 - 2022-10-24(07:59:35 +0000)
+
+### Fixes
+
+- c-ares timer expired loop
+
 ## Release v0.2.3 - 2022-10-14(09:00:09 +0000)
 
 ### Changes
