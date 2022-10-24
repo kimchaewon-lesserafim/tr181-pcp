@@ -78,25 +78,38 @@ static void pcp_ares_start_timer(server_t* server) {
     amxp_timer_start(server->timer_dns, (tv.tv_sec * (unsigned int) 1000) + (tv.tv_usec / 1000));
 }
 
+static void pcp_ares_destroy_channel_cb(UNUSED amxp_timer_t* timer, void* priv) {
+    server_t* server = (server_t*) priv;
+
+    SAH_TRACEZ_INFO(ME, "Timer expired");
+
+    ares_destroy(server->ares_channel);
+    server->ares_channel = NULL;
+}
+
 static void pcp_ares_timeout_cb(UNUSED amxp_timer_t* timer, void* priv) {
     server_t* server = (server_t*) priv;
 
     SAH_TRACEZ_INFO(ME, "Timer expired");
 
+    when_null(server, exit);
+    when_null(server->ares_channel, exit);
     ares_process_fd(server->ares_channel, ARES_SOCKET_BAD, ARES_SOCKET_BAD);
 
-    pcp_ares_start_timer(server);
+exit:
+    return;
 }
 
 static void pcp_ares_addrinfo_cb(void* arg, int status, UNUSED int timeouts, struct ares_addrinfo* result) {
     server_t* server = (server_t*) arg;
     int rv = -1;
 
+    SAH_TRACEZ_INFO(ME, "Server[%s] status: %s", name(server->object), ares_strerror(status));
+
     amxp_timer_stop(server->timer_dns);
 
-    when_false_trace(status == ARES_SUCCESS, exit, WARNING, "Server[%s] DNS lookup failed", name(server->object));
-
-    SAH_TRACEZ_INFO(ME, "Server[%s] DNS lookup ok", name(server->object));
+    when_true(status == ARES_EDESTRUCTION, exit);
+    when_false_trace(status == ARES_SUCCESS, exit, WARNING, "Server[%s] DNS lookup failed: %s", name(server->object), ares_strerror(status));
 
     if(&server->addrinfo != NULL) {
         amxc_var_delete(&server->addrinfo);
@@ -113,9 +126,12 @@ static void pcp_ares_addrinfo_cb(void* arg, int status, UNUSED int timeouts, str
         if(family == 4) {
             struct sockaddr_in* sa = (struct sockaddr_in*) ai->ai_addr;
             pbuffer = inet_ntop(AF_INET, &sa->sin_addr, buffer, sizeof(buffer));
+            SAH_TRACEZ_INFO(ME, "skip ipv4[%s]", pbuffer);
+            continue;
         } else {
             struct sockaddr_in6* sa = (struct sockaddr_in6*) ai->ai_addr;
             pbuffer = inet_ntop(AF_INET6, &sa->sin6_addr, buffer, sizeof(buffer));
+            SAH_TRACEZ_INFO(ME, "use ipv6[%s]", pbuffer);
         }
         if(pbuffer == NULL) {
             SAH_TRACEZ_WARNING(ME, "Failed to convert ipv%d address to string", family);
@@ -138,29 +154,58 @@ exit:
     return;
 }
 
-static void pcp_ares_eventloop_cb(UNUSED int fd, void* data) {
+static void pcp_ares_eventloop_cb(int fd, void* data) {
     server_t* server = (server_t*) data;
 
-    ares_process_fd(server->ares_channel, server->ares_fd, ARES_SOCKET_BAD);
+    SAH_TRACEZ_INFO(ME, "Process %d", fd);
 
-    pcp_ares_start_timer(server);
+    ares_process_fd(server->ares_channel, fd, ARES_SOCKET_BAD);
 }
 
-static void pcp_ares_sock_cb(void* data, ares_socket_t socket_fd, UNUSED int readable, UNUSED int writable) {
+static void pcp_ares_sock_cb(void* data, ares_socket_t socket_fd, int readable, int writable) {
     server_t* server = (server_t*) data;
 
-    server->ares_fd = socket_fd;
-    amxo_connection_add(get_parser(), server->ares_fd, pcp_ares_eventloop_cb, NULL, AMXO_CUSTOM, server);
+    SAH_TRACEZ_INFO(ME, "fd %d R %d W %d", socket_fd, readable, writable);
 
-    pcp_ares_start_timer(server);
+    if(readable + writable > 0) {
+        if(server->ares_fds == NULL) {
+            amxc_var_new(&server->ares_fds);
+            amxc_var_set_type(server->ares_fds, AMXC_VAR_ID_LIST);
+        }
+
+        // todo check if fd already in list?
+        amxc_var_add(int32_t, server->ares_fds, socket_fd);
+        amxo_connection_add(get_parser(), socket_fd, pcp_ares_eventloop_cb, NULL, AMXO_CUSTOM, server);
+
+        pcp_ares_start_timer(server);
+    } else {
+        amxc_var_t* found_var = NULL;
+
+        amxc_var_for_each(var, server->ares_fds) {
+            int fd = GET_INT32(var, NULL);
+            if(fd == socket_fd) {
+                found_var = var;
+                break;
+            }
+        }
+
+        if(found_var != NULL) {
+            amxo_connection_remove(get_parser(), socket_fd);
+            amxc_var_delete(&found_var);
+        } else {
+            SAH_TRACEZ_ERROR(ME, "%d not in fd list", socket_fd);
+        }
+
+        if(amxc_var_get_first(server->ares_fds) == NULL) {
+            amxp_timer_start(server->timer_destroy_ares_channel, 100);
+        }
+    }
 }
 
 void pcp_getaddrinfo(server_t* server, const char* nameoraddress) {
     struct ares_addrinfo_hints hints;
     int optmask = 0;
     int rv = ARES_ENOMEM;
-
-    pcp_cancel_getaddrinfo(server);
 
     when_str_empty(nameoraddress, exit);
 
@@ -173,11 +218,15 @@ void pcp_getaddrinfo(server_t* server, const char* nameoraddress) {
     if(server->timer_dns == NULL) {
         amxp_timer_new(&server->timer_dns, pcp_ares_timeout_cb, server);
     }
-    server->ares_fd = -1;
+    if(server->timer_destroy_ares_channel == NULL) {
+        amxp_timer_new(&server->timer_destroy_ares_channel, pcp_ares_destroy_channel_cb, server);
+    }
 
     server->ares_options.sock_state_cb = pcp_ares_sock_cb;
     server->ares_options.sock_state_cb_data = server;
-    optmask = ARES_OPT_SOCK_STATE_CB;
+    server->ares_options.tries = 1;
+    server->ares_options.timeout = 5000; // 5 sec
+    optmask = ARES_OPT_SOCK_STATE_CB | ARES_OPT_TIMEOUTMS | ARES_OPT_TRIES;
 
     rv = ares_init_options(&server->ares_channel,
                            &server->ares_options,
@@ -193,21 +242,32 @@ exit:
 void pcp_cancel_getaddrinfo(server_t* server) {
     when_null(server, exit);
 
-    if(server->ares_fd != -1) {
-        amxo_connection_remove(get_parser(), server->ares_fd);
-        server->ares_fd = -1;
+    if(server->ares_fds != NULL) {
+        amxc_var_for_each(var, server->ares_fds) {
+            int fd = GET_INT32(var, NULL);
+            amxo_connection_remove(get_parser(), fd);
+            amxc_var_delete(&var);
+        }
+        amxc_var_delete(&server->ares_fds);
     }
-    ares_destroy(server->ares_channel);
-    server->ares_channel = NULL;
-    if(&server->addrinfo != NULL) {
+    if(server->ares_channel != NULL) {
+        ares_destroy(server->ares_channel);
+        server->ares_channel = NULL;
+    }
+    if(server->addrinfo != NULL) {
         amxc_var_delete(&server->addrinfo);
     }
-    amxp_timer_delete(&server->timer_dns);
+    if(server->timer_dns != NULL) {
+        amxp_timer_delete(&server->timer_dns);
+    }
+    if(server->timer_destroy_ares_channel != NULL) {
+        amxp_timer_delete(&server->timer_destroy_ares_channel);
+    }
 
 exit:
     return;
 }
 
 bool pcp_is_waiting_for_getaddrinfo(server_t* server) {
-    return (server == NULL) ? false : server->ares_fd > 0;
+    return (server->ares_channel != NULL);
 }

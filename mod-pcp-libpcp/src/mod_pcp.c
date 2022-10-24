@@ -441,6 +441,8 @@ static int modpcp_server_add(UNUSED const char* function_name,
 
     when_false_trace(0 == amxc_var_cast(var, AMXC_VAR_ID_CSTRING), exit, ERROR, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
 
+    SAH_TRACEZ_INFO(ME, "Using server[%s:%s]", hostname, GET_CHAR(var, NULL));
+
     s = calloc(1, sizeof(server_t));
     amxc_htable_insert(&servers, sid, &s->it);
     s->pcp_ctx = pcp_init(DISABLE_AUTODISCOVERY, NULL);

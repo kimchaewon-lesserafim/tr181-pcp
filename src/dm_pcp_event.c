@@ -80,6 +80,8 @@
 #define get_server_by_mapping GET_OBJECT_PP
 #define get_mapping_by_filter GET_OBJECT_PP
 
+#define waninterface_of(CLIENT) amxd_object_get_value(cstring_t, CLIENT->client_object, "WANInterface", NULL);
+
 typedef enum {
     ORIGIN_UNKNOWN = 0,
     ORIGIN_DHCPV4,
@@ -137,6 +139,14 @@ const char* pcpstatus_to_str(enum pcp_status pcpstatus) {
     }
 
     return status;
+}
+
+static inline bool client_is_ready(client_t* pcp_cfg) {
+    return pcp_cfg == NULL ? false : pcp_cfg->enable && (pcp_cfg->status == PCP_SUCCESS);
+}
+
+static inline const char* aftr_name(client_t* pcp_cfg) {
+    return pcp_cfg->dhcpv6_option_aftr;
 }
 
 static void set_status(amxd_object_t* obj, enum pcp_status status) {
@@ -239,12 +249,12 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
     }
 
     set_status(server_obj, PCP_SUCCESS);
+    server->added = true;
 
 exit:
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
-    free(address);
-
+    FREE(address);
     return 0;
 }
 
@@ -268,6 +278,8 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     struct tss_priv data = {&trans, "Disabled"};
     server_t* server = (server_t*) instance->priv;
     int rv = -1;
+
+    when_false(server->added, exit);
 
     SAH_TRACEZ_NOTICE(ME, "Disable server[%s]", name(instance));
 
@@ -298,6 +310,8 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     amxc_var_clean(&ret);
     amxd_trans_clean(&trans);
 
+exit:
+    server->added = false;
     return 0;
 }
 
@@ -314,7 +328,7 @@ static int trans_set_nameoraddress(UNUSED amxd_object_t* templ, amxd_object_t* i
 }
 
 static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_var_t* result, void* priv) {
-    client_t* cfg = (client_t*) priv;
+    client_t* pcp_cfg = (client_t*) priv;
     const char* aftr_name = GET_CHAR(result, NULL);
     int rv = amxd_status_unknown_error;
     amxd_trans_t trans;
@@ -323,107 +337,115 @@ static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
 
-    when_null_trace(cfg, exit, ERROR, "Userdata is empty");
+    when_null_trace(pcp_cfg, exit, ERROR, "Userdata is empty");
 
-    SAH_TRACEZ_INFO(ME, "DHCPv6 option AFTR_NAME changed from[%s] to[%s]", cfg->dhcpv6_option_aftr, aftr_name);
+    SAH_TRACEZ_INFO(ME, "DHCPv6 option AFTR_NAME changed from[%s] to[%s]", pcp_cfg->dhcpv6_option_aftr, aftr_name);
 
     if(string_empty(aftr_name)) {
-        amxd_object_for_all(cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
+        amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
             SAH_TRACEZ_WARNING(ME, "Transaction failed");
         }
 
-        FREE(cfg->dhcpv6_option_aftr);
-        amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin=='DHCPv6'].", disable_server, cfg);
+        FREE(pcp_cfg->dhcpv6_option_aftr);
     } else {
-        // todo what if not changed?
-        free(cfg->dhcpv6_option_aftr);
-        cfg->dhcpv6_option_aftr = strdup(aftr_name);
+        free(pcp_cfg->dhcpv6_option_aftr);
+        pcp_cfg->dhcpv6_option_aftr = strdup(aftr_name);
 
         data.name = aftr_name;
-        amxd_object_for_all(cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
+        amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
             SAH_TRACEZ_WARNING(ME, "Transaction failed");
         }
-
-        // todo what if servers already enabled?
-        amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin=='DHCPv6'].", enable_server, NULL);
     }
 
 exit:
     amxd_trans_clean(&trans);
 }
 
-static inline netmodel_query_t* open_query(client_t* cfg) {
-    return netmodel_openQuery_getDHCPOption(cfg->netmodel_interface, "PCP", "req6", DHCPV6_OPTION_AFTR, netmodel_traverse_down, dhcpv6_option_aftr_query_cb, cfg);
+static netmodel_query_t* open_query(client_t* pcp_cfg) {
+    netmodel_query_t* query = NULL;
+    char* interface = waninterface_of(pcp_cfg);
+
+    when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
+
+    query = netmodel_openQuery_getDHCPOption(interface, "PCP", "req6", DHCPV6_OPTION_AFTR, netmodel_traverse_down, dhcpv6_option_aftr_query_cb, pcp_cfg);
+
+exit:
+    FREE(interface);
+    return query;
 }
 
-static void enable_all(client_t* cfg) {
+static void enable_all(client_t* pcp_cfg) {
     SAH_TRACEZ_INFO(ME, "Enable server entries");
 
-    if(cfg->dhcpv6_query == NULL) {
-        cfg->dhcpv6_query = open_query(cfg);
-        if(cfg->dhcpv6_query == NULL) {
+    if(pcp_cfg->dhcpv6_query == NULL) {
+        pcp_cfg->dhcpv6_query = open_query(pcp_cfg);
+        if(pcp_cfg->dhcpv6_query == NULL) {
             SAH_TRACEZ_ERROR(ME, "Failed to open dhcpv6 option query");
         }
     }
 
-    amxd_object_for_all(cfg->client_object, "Server.[Enable==true && Origin!='DHCPv6'].", enable_server, NULL);
+    amxd_object_for_all(pcp_cfg->client_object, "Server.[Enable==true && Origin!='DHCPv6'].", enable_server, NULL);
 
-    set_status(cfg->client_object, PCP_SUCCESS);
+    set_status(pcp_cfg->client_object, PCP_SUCCESS);
 }
 
-static void disable_all(client_t* cfg) {
+static void disable_all(client_t* pcp_cfg) {
     SAH_TRACEZ_INFO(ME, "Disable server entries");
 
-    amxd_object_for_all(cfg->client_object, "Server.[Enable==true].", disable_server, cfg);
+    amxd_object_for_all(pcp_cfg->client_object, "Server.[Enable==true].", disable_server, pcp_cfg);
 }
 
-static void handle_is_up(UNUSED const char* sig_name,
-                         const amxc_var_t* data,
-                         void* priv) {
-    client_t* cfg = (client_t*) priv;
+static void is_up_query_cb(UNUSED const char* sig_name,
+                           const amxc_var_t* data,
+                           void* priv) {
+    client_t* pcp_cfg = (client_t*) priv;
     bool isup = GET_BOOL(data, NULL);
 
-    when_null_trace(cfg, exit, ERROR, "Userdata is empty");
+    when_null_trace(pcp_cfg, exit, ERROR, "Userdata is empty");
 
-    if(cfg->status == PCP_SUCCESS) {
+    if(pcp_cfg->status == PCP_SUCCESS) {
         if(!isup) {
             SAH_TRACEZ_WARNING(ME, "PCP will be disable due to Interface changes");
-            cfg->status = PCP_DISABLED;
+            pcp_cfg->status = PCP_DISABLED;
         } else {
             SAH_TRACEZ_NOTICE(ME, "PCP already enabled.");
         }
     } else {
         if(isup) {
             SAH_TRACEZ_WARNING(ME, "PCP will be enabled");
-            cfg->status = PCP_SUCCESS;
-            if(cfg->enable) {
-                enable_all(cfg);
+            pcp_cfg->status = PCP_SUCCESS;
+            if(pcp_cfg->enable) {
+                enable_all(pcp_cfg);
             } else {
                 SAH_TRACEZ_WARNING(ME, "PCP is configured but not enabled.");
             }
         }
     }
+
 exit:
     return;
 }
 
 static bool activate_client(client_t* pcp_cfg) {
-    SAH_TRACEZ_WARNING(ME, "Activate PCP client");
+    char* interface = waninterface_of(pcp_cfg);
 
-    SAH_TRACEZ_INFO(ME, "Create Netmodel isUp query for [%s]", pcp_cfg->name);
+    when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
 
-    pcp_cfg->isup_query = netmodel_openQuery_isUp(pcp_cfg->name, "PCP", "", netmodel_traverse_down, handle_is_up, (void*) pcp_cfg);
+    SAH_TRACEZ_INFO(ME, "Create Netmodel isUp query for [%s]", interface);
+
+    pcp_cfg->isup_query = netmodel_openQuery_isUp(interface, "PCP", "ipv6-up", netmodel_traverse_down, is_up_query_cb, (void*) pcp_cfg);
     when_null_trace(pcp_cfg->isup_query, exit, ERROR, "Failed to open isUp query");
 
 exit:
+    FREE(interface);
     return true;
 }
 
-void deactivate_client(client_t* pcp_cfg) {
+void deactivate_client(client_t* pcp_cfg, int flags) {
     int rv = amxd_status_unknown_error;
     amxd_trans_t trans;
     struct tsn_priv data = {&trans, ""};
@@ -433,7 +455,9 @@ void deactivate_client(client_t* pcp_cfg) {
 
     pcp_cfg->status = PCP_DISABLED;
 
-    CLOSE_QUERY(pcp_cfg->query);
+    if(!(flags & DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY)) {
+        CLOSE_QUERY(pcp_cfg->netdevname_query);
+    }
     CLOSE_QUERY(pcp_cfg->isup_query);
     CLOSE_QUERY(pcp_cfg->dhcpv6_query);
 
@@ -443,67 +467,60 @@ void deactivate_client(client_t* pcp_cfg) {
         SAH_TRACEZ_WARNING(ME, "Transaction failed");
     }
 
-    FREE(pcp_cfg->netmodel_interface);
-    FREE(pcp_cfg->interface);
-    FREE(pcp_cfg->name);
+    FREE(pcp_cfg->netdevname);
     FREE(pcp_cfg->dhcpv6_option_aftr);
+
+    if(!(flags & DEACTIVATE_DONT_UPDATE_STATUS)) {
+        set_status(pcp_cfg->client_object, PCP_DISABLED);
+    }
 
     amxd_trans_clean(&trans);
 }
 
-static void handle_interface_ref(UNUSED const char* sig_name,
-                                 const amxc_var_t* data,
-                                 void* priv) {
-    client_t* cfg = (client_t*) priv;
-    const char* iface = GET_CHAR(data, NULL);
+static void netdevname_query_cb(UNUSED const char* sig_name,
+                                const amxc_var_t* data,
+                                void* priv) {
+    client_t* pcp_cfg = (client_t*) priv;
+    const char* netdevname = GET_CHAR(data, NULL);
 
-    when_null_trace(cfg, exit, ERROR, "Userdata is empty");
+    when_null_trace(pcp_cfg, exit, ERROR, "Userdata is empty");
 
-    if(string_empty(iface)) {
-        SAH_TRACEZ_NOTICE(ME, "Iface is empty, stop PCP.");
-        deactivate_client(cfg);
-        set_status(cfg->client_object, PCP_DISABLED);
+    if(string_empty(netdevname)) {
+        SAH_TRACEZ_NOTICE(ME, "NetDevName is empty, stop PCP.");
+        deactivate_client(pcp_cfg, DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY);
         goto exit;
     }
 
-    if((cfg->interface == NULL) || (strcmp(iface, cfg->interface) != 0)) {
-        FREE(cfg->interface);
-        cfg->interface = strdup(iface);
-        SAH_TRACEZ_NOTICE(ME, "New interface[%s], start PCP.", iface);
-        activate_client(cfg);
+    if((pcp_cfg->netdevname == NULL) || (strcmp(netdevname, pcp_cfg->netdevname) != 0)) {
+        FREE(pcp_cfg->netdevname);
+        pcp_cfg->netdevname = strdup(netdevname);
+        SAH_TRACEZ_NOTICE(ME, "New interface[%s], start PCP.", netdevname);
+        activate_client(pcp_cfg);
     } else {
-        SAH_TRACEZ_INFO(ME, "Interface[%s] not changed, do nothing.", iface);
+        SAH_TRACEZ_INFO(ME, "Interface[%s] not changed, do nothing.", netdevname);
     }
+
 exit:
     return;
 }
 
-static bool get_netdevname(client_t* pcp_cfg, const char* name) {
-    if(string_empty(name)) {
-        SAH_TRACEZ_NOTICE(ME, "Interface name is NULL");
-        FREE(pcp_cfg->interface);
-        FREE(pcp_cfg->name);
-        CLOSE_QUERY(pcp_cfg->query);
-        return true;
+static bool get_netdevname(client_t* pcp_cfg) {
+    char* interface = waninterface_of(pcp_cfg);
+
+    if(string_empty(interface)) {
+        SAH_TRACEZ_NOTICE(ME, "Interface is empty");
+        deactivate_client(pcp_cfg, DEACTIVATE_DEFAULT);
+        goto exit;
     }
 
-    if((pcp_cfg->name != NULL) && (strcmp(name, pcp_cfg->name) == 0)) {
-        SAH_TRACEZ_INFO(ME, "Interface[%s] is unchanged", name);
-        return true;
-    }
+    FREE(pcp_cfg->netdevname);
+    CLOSE_QUERY(pcp_cfg->netdevname_query);
 
-    pcp_cfg->name = strdup(name);
-    FREE(pcp_cfg->interface);
-
-    if(pcp_cfg->query != NULL) {
-        CLOSE_QUERY(pcp_cfg->query);
-        SAH_TRACEZ_NOTICE(ME, "Close existing Netmodel query");
-    }
-
-    pcp_cfg->query = netmodel_openQuery_getFirstParameter(name, "PCP", "NetDevName", "netdev-bound", netmodel_traverse_down, handle_interface_ref, (void*) pcp_cfg);
-    when_null_trace(pcp_cfg->query, exit, ERROR, "Failed to open NetDevName query");
+    pcp_cfg->netdevname_query = netmodel_openQuery_getFirstParameter(interface, "PCP", "NetDevName", "netdev-bound", netmodel_traverse_down, netdevname_query_cb, (void*) pcp_cfg);
+    when_null_trace(pcp_cfg->netdevname_query, exit, ERROR, "Failed to open NetDevName query");
 
 exit:
+    FREE(interface);
     return true;
 }
 
@@ -517,20 +534,12 @@ static int new_client(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED vo
 
     if(!enable) {
         SAH_TRACEZ_NOTICE(ME, "Deactivate PCP client");
-        deactivate_client(pcp_cfg);
-        set_status(pcp_cfg->client_object, PCP_DISABLED);
+        deactivate_client(pcp_cfg, DEACTIVATE_DEFAULT);
         pcp_cfg->enable = enable;
     } else {
-        char* name = amxd_object_get_value(cstring_t, obj, "WANInterface", NULL);
         pcp_cfg->enable = enable;
         SAH_TRACEZ_NOTICE(ME, "PCP Enabled");
-
-        if(name != NULL) {
-            pcp_cfg->netmodel_interface = name;
-            name = NULL;
-            get_netdevname(pcp_cfg, pcp_cfg->netmodel_interface);
-        }
-        FREE(name);
+        get_netdevname(pcp_cfg);
     }
 
     return 0;
@@ -550,14 +559,12 @@ void _client_changed(UNUSED const char* const sig_name,
                      UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
     bool enable = amxd_object_get_value(bool, obj, "Enable", NULL);
-    char* name = NULL;
     client_t* pcp_cfg = (client_t*) obj->priv;
 
     if(!enable) {
         disable_all(pcp_cfg);
         SAH_TRACEZ_NOTICE(ME, "Deactivate PCP client");
-        deactivate_client(pcp_cfg);
-        set_status(pcp_cfg->client_object, PCP_DISABLED);
+        deactivate_client(pcp_cfg, DEACTIVATE_DEFAULT);
         pcp_cfg->enable = enable;
         return;
     }
@@ -565,26 +572,7 @@ void _client_changed(UNUSED const char* const sig_name,
     pcp_cfg->enable = enable;
     SAH_TRACEZ_NOTICE(ME, "PCP Enabled");
 
-    name = amxd_object_get_value(cstring_t, obj, "WANInterface", NULL);
-    if(name != NULL) {
-        if(string_empty(pcp_cfg->netmodel_interface) || (strcmp(name, pcp_cfg->netmodel_interface) != 0)) {
-            /* only execute this if the name is changing */
-            FREE(pcp_cfg->netmodel_interface);
-            pcp_cfg->netmodel_interface = strdup(name);
-            get_netdevname(pcp_cfg, name);
-        }
-    } else {
-        FREE(pcp_cfg->netmodel_interface);
-    }
-    FREE(name);
-}
-
-static inline bool client_is_ready(client_t* pcp_cfg) {
-    return pcp_cfg == NULL ? false : pcp_cfg->enable && (pcp_cfg->status == PCP_SUCCESS);
-}
-
-static inline const char* aftr_name(client_t* pcp_cfg) {
-    return pcp_cfg->dhcpv6_option_aftr;
+    get_netdevname(pcp_cfg);
 }
 
 int update_data_model_with_addrinfo(server_t* server) {
@@ -594,6 +582,7 @@ int update_data_model_with_addrinfo(server_t* server) {
     int rv = amxd_status_unknown_error;
     int count = 0;
     int ttl = 0;
+    const char* additional_addresses = NULL;
 
     amxc_string_init(&csv_list, 0);
     amxd_trans_init(&trans);
@@ -616,7 +605,8 @@ int update_data_model_with_addrinfo(server_t* server) {
         }
         count++;
     }
-    amxd_trans_set_value(cstring_t, &trans, "AdditionalServerAddresses", amxc_string_get(&csv_list, 0));
+    additional_addresses = !string_empty(amxc_string_get(&csv_list, 0)) ? amxc_string_get(&csv_list, 0) : "";
+    amxd_trans_set_value(cstring_t, &trans, "AdditionalServerAddresses", additional_addresses);
     rv = amxd_trans_apply(&trans, get_dm());
     when_false_trace(rv == amxd_status_ok, exit, WARNING, "Transaction failed");
 
@@ -689,6 +679,7 @@ void _server_added(UNUSED const char* const sig_name,
     client_t* pcp_cfg = NULL;
     server_t* server = NULL;
     bool enable = amxd_object_get_value(bool, server_obj, "Enable", NULL);
+    const char* nameoraddress = NULL;
 
     new_server(NULL, server_obj, NULL);
     server = (server_t*) server_obj->priv;
@@ -709,19 +700,21 @@ void _server_added(UNUSED const char* const sig_name,
         int rv = amxd_status_unknown_error;
         amxd_trans_t trans;
 
-        when_str_empty_trace(aftr_name(pcp_cfg), exit, INFO, "Waiting for dhcpv6 option 64 AFTR_NAME");
+        nameoraddress = aftr_name(pcp_cfg);
+
+        when_str_empty_trace(nameoraddress, exit, INFO, "Waiting for dhcpv6 option 64 AFTR_NAME");
 
         amxd_trans_init(&trans);
         amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
         amxd_trans_select_object(&trans, server_obj);
-        amxd_trans_set_value(cstring_t, &trans, "ServerNameOrAddress", pcp_cfg->dhcpv6_option_aftr);
+        amxd_trans_set_value(cstring_t, &trans, "ServerNameOrAddress", nameoraddress);
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
             SAH_TRACEZ_WARNING(ME, "Transaction failed");
         }
         amxd_trans_clean(&trans);
     } else {
-        const char* nameoraddress = GETP_CHAR(data, "parameters.ServerNameOrAddress");
+        nameoraddress = GETP_CHAR(data, "parameters.ServerNameOrAddress");
         parse_nameoraddress(server, nameoraddress);
     }
 

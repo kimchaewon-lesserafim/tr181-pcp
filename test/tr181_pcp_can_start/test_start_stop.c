@@ -186,9 +186,9 @@ void test_add_server(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Enabled");
     inuse = amxd_object_get_value(cstring_t, server, "ServerAddressInUse", NULL);
-    assert_string_equal(inuse, "216.58.201.238");
+    assert_string_equal(inuse, "2a00:1450:4007:816::200e");
     others = amxd_object_get_value(cstring_t, server, "AdditionalServerAddresses", NULL);
-    assert_string_equal(others, "2a00:1450:4007:816::200e");
+    assert_string_equal(others, "");
 
     amxd_trans_clean(&trans);
     free(status);

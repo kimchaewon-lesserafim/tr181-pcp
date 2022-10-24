@@ -93,6 +93,10 @@ extern "C"
         } \
 } while(0);
 
+#define DEACTIVATE_DEFAULT 0
+#define DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY 1
+#define DEACTIVATE_DONT_UPDATE_STATUS 2
+
 enum pcp_status {
     PCP_DISABLED=0,
     PCP_SUCCESS,
@@ -102,23 +106,23 @@ enum pcp_status {
 typedef struct {
     enum pcp_status status;
     bool enable;
-    char* netmodel_interface;
-    char* interface;                 // netdev name
-    char* name;                      // logical interface name
-    char* dhcpv6_option_aftr;        // dhcpv6 option aftr
-    netmodel_query_t* query;         // retrieve interface name
-    netmodel_query_t* isup_query;    // retrieve interface is up
-    netmodel_query_t* dhcpv6_query;  // retrieve dhcpv6 option aftr
+    char* netdevname;                   // netdev name
+    char* dhcpv6_option_aftr;           // dhcpv6 option aftr
+    netmodel_query_t* netdevname_query; // retrieve netdev name
+    netmodel_query_t* isup_query;       // retrieve interface is up
+    netmodel_query_t* dhcpv6_query;     // retrieve dhcpv6 option aftr
     amxd_object_t* client_object;
 } client_t;
 
 typedef struct {
     struct ares_options ares_options;
     ares_channel ares_channel;
-    int ares_fd;
+    amxc_var_t* ares_fds;
     amxp_timer_t* timer_dns;
+    amxp_timer_t* timer_destroy_ares_channel;
     amxc_var_t* addrinfo;
     amxd_object_t* object;
+    bool added;
 } server_t;
 
 static inline const char* name(amxd_object_t* obj) {
@@ -131,7 +135,7 @@ const char* pcpstatus_to_str(enum pcp_status pcpstatus);
 int disable_server(amxd_object_t* templ, amxd_object_t* instance, void* priv);
 void add_inboundmaping(amxd_object_t* obj);
 void remove_inboundmaping(amxd_object_t* obj, bool enable);
-void deactivate_client(client_t* pcp_cfg);
+void deactivate_client(client_t* pcp_cfg, int flags);
 int update_data_model_with_addrinfo(server_t* server);
 int enable_server(amxd_object_t* templ, amxd_object_t* server_obj, void* priv);
 

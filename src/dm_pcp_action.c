@@ -85,7 +85,7 @@ amxd_status_t _client_destroy(amxd_object_t* obj,
                      exit,
                      status = amxd_status_ok);
 
-    deactivate_client(pcp_cfg);
+    deactivate_client(pcp_cfg, DEACTIVATE_DONT_UPDATE_STATUS);
     FREE(obj->priv);
 
     status = amxd_status_ok;

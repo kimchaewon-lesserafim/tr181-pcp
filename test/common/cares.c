@@ -153,3 +153,7 @@ int ares_library_init(UNUSED int flags) {
 
 void ares_library_cleanup(UNUSED void) {
 }
+
+const char* ares_strerror(UNUSED int code) {
+    return "";
+}
