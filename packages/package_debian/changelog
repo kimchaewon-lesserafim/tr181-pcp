@@ -1,3 +1,9 @@
+tr181-pcp (0.2.5) unstable; urgency=medium
+
+  * sometimes aftr_name doesn't resolve to ipv6 address at boot
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 24 Oct 2022 12:14:16 +0000
+
 tr181-pcp (0.2.4) unstable; urgency=medium
 
   * c-ares timer expired loop

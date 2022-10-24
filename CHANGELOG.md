@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.5 - 2022-10-24(12:14:16 +0000)
+
+### Fixes
+
+- sometimes aftr_name doesn't resolve to ipv6 address at boot
+
 ## Release v0.2.4 - 2022-10-24(07:59:35 +0000)
 
 ### Fixes
