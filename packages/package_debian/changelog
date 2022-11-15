@@ -1,3 +1,9 @@
+tr181-pcp (0.3.0) unstable; urgency=medium
+
+  * add firewall rules to forward traffic for PCP mapped packets
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 15 Nov 2022 12:49:05 +0000
+
 tr181-pcp (0.2.5) unstable; urgency=medium
 
   * sometimes aftr_name doesn't resolve to ipv6 address at boot

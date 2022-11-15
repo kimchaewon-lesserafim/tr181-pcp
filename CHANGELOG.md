@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.0 - 2022-11-15(12:49:04 +0000)
+
+### New
+
+- add firewall rules to forward traffic for PCP mapped packets
+
 ## Release v0.2.5 - 2022-10-24(12:14:16 +0000)
 
 ### Fixes
