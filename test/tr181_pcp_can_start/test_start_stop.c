@@ -73,6 +73,7 @@
 #include <amxd/amxd_object.h>
 #include <amxd/amxd_transaction.h>
 #include <amxo/amxo.h>
+#include <amxm/amxm.h>
 
 #include "dm_pcp.h"
 #include "pcp.h"
@@ -91,6 +92,7 @@ int test_setup(UNUSED void** state) {
         "        \"../../odl/\""
         "    ];"
         "    modules.mod-pcp = \"" MOD_PCP "\";"
+        "    modules.mod-firewall = \"../common/modules/mod-fw-dummy.so\";"
         "}"
         "include \"tr181-pcp_definition.odl\";"
         "%define {"
@@ -137,6 +139,33 @@ int test_teardown(UNUSED void** state) {
 
     return 0;
 }
+
+static amxc_var_t* get_pinhole_args(bool set) {
+    amxc_var_t args;
+    amxc_var_t* ret;
+    const char* function = set ? "test_get_set_pinhole_args" : "test_get_delete_pinhole_args";
+
+    amxc_var_init(&args);
+    amxc_var_new(&ret);
+
+    amxm_execute_function("fw", "fw", function, &args, ret);
+
+    amxc_var_clean(&args);
+
+    return ret;
+}
+
+#define assert_set_pinhole_not_called() do { \
+        var = get_pinhole_args(true); \
+        assert_int_equal(amxc_var_is_null(var), 1); \
+        amxc_var_delete(&var); \
+} while(0);
+
+#define assert_delete_pinhole_not_called() do { \
+        var = get_pinhole_args(false); \
+        assert_int_equal(amxc_var_is_null(var), 1); \
+        amxc_var_delete(&var); \
+} while(0);
 
 void test_can_start_plugin(UNUSED void** state) {
     assert_int_equal(_pcp_main(0, dm, parser), 0);
@@ -200,6 +229,9 @@ void test_add_inboundmapping(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
     char* status = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    const amxc_llist_t* list = NULL;
 
     print_message("add 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1'\n");
     amxd_trans_init(&trans);
@@ -216,6 +248,18 @@ void test_add_inboundmapping(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, map, "Status", NULL);
     assert_string_equal(status, "Enabled");
 
+    print_message("a firewall pinhole should have been added");
+    var = get_pinhole_args(true);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+    assert_delete_pinhole_not_called();
+
     amxd_trans_clean(&trans);
     free(status);
 }
@@ -224,6 +268,9 @@ void test_add_filter(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
     char* status = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    const amxc_llist_t* list = NULL;
 
     print_message("add 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1'\n");
     amxd_trans_init(&trans);
@@ -238,6 +285,18 @@ void test_add_filter(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, map, "Status", NULL);
     assert_string_equal(status, "Enabled");
 
+    print_message("a firewall pinhole should have been modified");
+    var = get_pinhole_args(true);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+    assert_delete_pinhole_not_called();
+
     amxd_trans_clean(&trans);
     free(status);
 }
@@ -246,6 +305,9 @@ void test_change_filter(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
     char* status = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    const amxc_llist_t* list = NULL;
 
     print_message("change parameter PrefixLength of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1'\n");
     amxd_trans_init(&trans);
@@ -260,6 +322,18 @@ void test_change_filter(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, map, "Status", NULL);
     assert_string_equal(status, "Enabled");
 
+    print_message("a firewall pinhole should have been modified");
+    var = get_pinhole_args(true);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+    assert_delete_pinhole_not_called();
+
     amxd_trans_clean(&trans);
     free(status);
 }
@@ -268,6 +342,9 @@ void test_change_inboundmapping(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
     char* status = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    const amxc_llist_t* list = NULL;
 
     print_message("change parameter Lifetime of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1'\n");
     amxd_trans_init(&trans);
@@ -282,6 +359,18 @@ void test_change_inboundmapping(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, map, "Status", NULL);
     assert_string_equal(status, "Enabled");
 
+    print_message("a firewall pinhole should have been modified");
+    var = get_pinhole_args(true);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+    assert_delete_pinhole_not_called();
+
     amxd_trans_clean(&trans);
     free(status);
 }
@@ -290,6 +379,9 @@ void test_change_server(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
     char* status = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    const amxc_llist_t* list = NULL;
 
     print_message("disable 'PCP.Client.client-1.Server.server-1'\n");
     amxd_trans_init(&trans);
@@ -306,6 +398,18 @@ void test_change_server(UNUSED void** state) {
     assert_string_equal(status, "Disabled");
     free(status);
 
+    print_message("a firewall pinhole should have been removed");
+    assert_set_pinhole_not_called();
+    var = get_pinhole_args(false);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+
     print_message("enable 'PCP.Client.client-1.Server.server-1'\n");
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1");
@@ -320,6 +424,18 @@ void test_change_server(UNUSED void** state) {
     assert_string_equal(status, "Enabled");
     free(status);
 
+    print_message("a firewall pinhole should have been added");
+    var = get_pinhole_args(true);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+    assert_delete_pinhole_not_called();
+
     amxd_trans_clean(&trans);
 }
 
@@ -327,6 +443,9 @@ void test_change_client(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
     char* status = NULL;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    const amxc_llist_t* list = NULL;
 
     print_message("disable 'PCP.Client.client-1'\n");
     amxd_trans_init(&trans);
@@ -343,6 +462,18 @@ void test_change_client(UNUSED void** state) {
     assert_string_equal(status, "Disabled");
     free(status);
 
+    print_message("a firewall pinhole should have been removed");
+    assert_set_pinhole_not_called();
+    var = get_pinhole_args(false);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+
     print_message("enable 'PCP.Client.client-1'\n");
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1");
@@ -356,6 +487,18 @@ void test_change_client(UNUSED void** state) {
     status = amxd_object_get_value(cstring_t, map, "Status", NULL);
     assert_string_equal(status, "Enabled");
     free(status);
+
+    print_message("a firewall pinhole should have been added");
+    var = get_pinhole_args(true);
+    list = amxc_var_constcast(amxc_llist_t, var);
+    assert_int_equal(amxc_llist_size(list), 1);
+    subvar = amxc_var_get_index(var, 0, AMXC_VAR_FLAG_DEFAULT);
+    assert_non_null(subvar);
+    assert_string_equal(GET_CHAR(subvar, "id"), "map-1");
+    amxc_var_delete(&var);
+    subvar = NULL;
+    list = NULL;
+    assert_delete_pinhole_not_called();
 
     amxd_trans_clean(&trans);
 }

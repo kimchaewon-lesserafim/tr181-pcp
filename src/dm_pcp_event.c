@@ -75,11 +75,6 @@
 #define NO_LONGER_ENABLED true
 #define DHCPV6_OPTION_AFTR 64
 
-#define GET_OBJECT_PP(X) amxd_object_findf(X, ".^.^");
-#define get_client_by_server GET_OBJECT_PP
-#define get_server_by_mapping GET_OBJECT_PP
-#define get_mapping_by_filter GET_OBJECT_PP
-
 #define waninterface_of(CLIENT) amxd_object_get_value(cstring_t, CLIENT->client_object, "WANInterface", NULL);
 
 typedef enum {
@@ -270,6 +265,11 @@ static int trans_set_status(UNUSED amxd_object_t* templ, amxd_object_t* instance
     return 0;
 }
 
+static int instance_close_firewall(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED void* priv) {
+    close_firewall(name(instance));
+    return 0;
+}
+
 int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED void* priv) {
     amxc_var_t args;
     amxc_var_t ret;
@@ -305,6 +305,8 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     amxd_trans_apply(&trans, get_dm());
 
     pcp_cancel_getaddrinfo(server);
+
+    amxd_object_for_all(instance, "InboundMapping.[Enable==true].", instance_close_firewall, NULL);
 
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
@@ -799,6 +801,7 @@ void remove_inboundmaping(amxd_object_t* obj, bool enable) {
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
     client_t* pcp_cfg = (client_t*) client_obj->priv;
+    const char* mid = name(obj);
     enable &= pcp_cfg->enable &&
         (pcp_cfg->status == PCP_SUCCESS);
     int rv = -1;
@@ -814,10 +817,12 @@ void remove_inboundmaping(amxd_object_t* obj, bool enable) {
     amxc_var_add_key(cstring_t, var, "id", name(server_obj));
     var = amxc_var_add_key(amxc_llist_t, &args, "map", NULL);
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
-    amxc_var_add_key(cstring_t, subvar, "id", name(obj));
+    amxc_var_add_key(cstring_t, subvar, "id", mid);
 
     rv = amxm_execute_function("pcp", "pcp", "map-remove", &args, &ret);
     when_false_trace(rv == 0, exit, ERROR, "Failed to remove inbound mapping");
+
+    close_firewall(mid);
 
 exit:
     amxc_var_clean(&args);

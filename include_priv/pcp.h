@@ -97,6 +97,11 @@ extern "C"
 #define DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY 1
 #define DEACTIVATE_DONT_UPDATE_STATUS 2
 
+#define GET_OBJECT_PP(X) amxd_object_findf(X, ".^.^");
+#define get_client_by_server GET_OBJECT_PP
+#define get_server_by_mapping GET_OBJECT_PP
+#define get_mapping_by_filter GET_OBJECT_PP
+
 enum pcp_status {
     PCP_DISABLED=0,
     PCP_SUCCESS,
@@ -142,6 +147,15 @@ int enable_server(amxd_object_t* templ, amxd_object_t* server_obj, void* priv);
 void pcp_getaddrinfo(server_t* server, const char* nameoraddress);
 void pcp_cancel_getaddrinfo(server_t* server);
 bool pcp_is_waiting_for_getaddrinfo(server_t* server);
+
+bool open_firewall(
+    const char* id,
+    const char* internal_ip,
+    uint32_t internal_port,
+    int protocol,
+    const char* interface
+    );
+bool close_firewall(const char* id);
 
 #ifdef __cplusplus
 }

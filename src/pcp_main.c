@@ -59,6 +59,7 @@
 ****************************************************************************/
 
 #include <string.h>
+#include <stdlib.h>
 #include <ares.h>
 
 #include "pcp.h"
@@ -157,6 +158,8 @@ static int inboundmapping_state_changed(UNUSED const char* function_name,
     const char* cid = GET_CHAR(args, "client-id");
     const char* sid = GET_CHAR(args, "server-id");
     const char* mid = GET_CHAR(args, "map-id");
+    const char* external_ip = GET_CHAR(args, "external-ip");
+    uint32_t external_port = GET_UINT32(args, "external-port");
     amxd_object_t* obj = NULL;
     enum pcp_status status = to_pcpstatus(GET_CHAR(args, "status"));
     amxd_trans_t trans;
@@ -176,11 +179,31 @@ static int inboundmapping_state_changed(UNUSED const char* function_name,
     amxd_trans_select_object(&trans, obj);
     amxd_trans_set_value(cstring_t, &trans, "Status", pcpstatus_to_str(status));
     if(status == PCP_SUCCESS) {
-        amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", GET_CHAR(args, "external-ip"));
-        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", GET_UINT32(args, "external-port"));
+        amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", external_ip);
+        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", external_port);
     }
     rv = amxd_trans_apply(&trans, get_dm());
     when_false_trace(rv == amxd_status_ok, exit, ERROR, "Transaction failed");
+
+    if(status == PCP_SUCCESS) {
+        amxd_object_t* server_obj = get_server_by_mapping(obj);
+        amxd_object_t* client_obj = get_client_by_server(server_obj);
+        char* internal_ip = amxd_object_get_value(cstring_t, obj, "ThirdPartyAddress", NULL); // todo check if empty
+        char* interface = amxd_object_get_value(cstring_t, client_obj, "WANInterface", NULL);
+        uint32_t internal_port = amxd_object_get_value(uint32_t, obj, "InternalPort", NULL);
+        int protocol = amxd_object_get_value(uint32_t, obj, "ProtocolNumber", NULL);
+        bool retval = false;
+
+        retval = open_firewall(mid, internal_ip, internal_port, protocol, interface);
+        if(!retval) {
+            SAH_TRACEZ_ERROR(ME, "Failed to open firewall for InboundMapping[%s]", mid);
+        }
+
+        free(internal_ip);
+        free(interface);
+    } else {
+        close_firewall(mid);
+    }
 
 exit:
     amxd_trans_clean(&trans);
@@ -206,6 +229,23 @@ static bool load_mod_pcp(void) {
     SAH_TRACEZ_NOTICE(ME, "Load module[%s]", path);
 
     rv = amxm_so_open(&so, "pcp", path);
+    if(rv != 0) {
+        SAH_TRACEZ_ERROR(ME, "Failed to load module[%s]", path);
+        goto exit;
+    }
+
+exit:
+    return rv == 0;
+}
+
+static bool load_mod_firewall(void) {
+    amxm_shared_object_t* so = NULL;
+    const char* path = GETP_CHAR(get_config(), "modules.mod-firewall");
+    int rv = -1;
+
+    SAH_TRACEZ_NOTICE(ME, "Load module[%s]", path);
+
+    rv = amxm_so_open(&so, "fw", path);
     if(rv != 0) {
         SAH_TRACEZ_ERROR(ME, "Failed to load module[%s]", path);
         goto exit;
@@ -256,6 +296,7 @@ static int init(amxd_dm_t* dm, amxo_parser_t* parser) {
     amxc_var_set_type(&read_handlers, AMXC_VAR_ID_HTABLE);
     load_mod_core();
     load_mod_pcp();
+    load_mod_firewall();
     get_values_from_mod_pcp();
     return 0;
 }

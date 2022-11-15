@@ -22,7 +22,8 @@
     };
 
     modules = {
-        "mod-pcp" = "/usr/lib/amx/tr181-pcp/modules/mod-pcp-libpcp.so"
+        "mod-pcp" = "/usr/lib/amx/tr181-pcp/modules/mod-pcp-libpcp.so",
+        "mod-firewall" = "/usr/lib/amx/modules/mod-fw-amx.so"
     };
 }
 
