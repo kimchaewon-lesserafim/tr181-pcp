@@ -1,3 +1,10 @@
+tr181-pcp (0.3.1) unstable; urgency=medium
+
+  * Do not build debian packages
+  * Opensource component
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 22 Nov 2022 13:31:29 +0000
+
 tr181-pcp (0.3.0) unstable; urgency=medium
 
   * add firewall rules to forward traffic for PCP mapped packets
