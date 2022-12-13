@@ -12,9 +12,16 @@ TARGET_SO = $(OBJDIR)/$(COMPONENT).so
 SRCDIR = .
 INCDIR_PUB =
 INCDIR_PRIV = ../include_priv
-INCDIRS = $(INCDIR_PUB) $(INCDIR_PRIV) \
-          $(if $(STAGINGDIR), $(STAGINGDIR)/include) $(if $(STAGINGDIR), $(STAGINGDIR)/usr/include)
-STAGING_LIBDIR = $(if $(STAGINGDIR), -L$(STAGINGDIR)/lib) $(if $(STAGINGDIR), -L$(STAGINGDIR)/usr/lib)
+INCDIRS = $(INCDIR_PUB) $(INCDIR_PRIV)
+STAGING_LIBDIR =
+
+ifeq ($(CONFIG_SAH_AMX_TR181_PCP_CARES_RPATH),y)
+	STAGING_LIBDIR += -L$(STAGINGDIR)/opt/prplos/usr/lib
+	INCDIRS += $(if $(STAGINGDIR), $(STAGINGDIR)/opt/prplos/usr/include)
+endif
+
+INCDIRS += $(if $(STAGINGDIR), $(STAGINGDIR)/include) $(if $(STAGINGDIR), $(STAGINGDIR)/usr/include)
+STAGING_LIBDIR += $(if $(STAGINGDIR), -L$(STAGINGDIR)/lib) $(if $(STAGINGDIR), -L$(STAGINGDIR)/usr/lib)
 
 SOURCES = $(wildcard $(SRCDIR)/*.c)
 OBJECTS = $(addprefix $(OBJDIR)/,$(notdir $(SOURCES:.c=.o)))
@@ -41,7 +48,12 @@ LDFLAGS += $(STAGING_LIBDIR) -shared -fPIC \
 all: $(TARGET_SO)
 
 $(TARGET_SO): $(OBJECTS)
+ifeq ($(CONFIG_SAH_AMX_TR181_PCP_CARES_RPATH),y)
+	echo "!!! Compiling with --rpath to /opt/prplos/usr/lib/ !!!"
+	$(CC) -Wl,-rpath=/opt/prplos/usr/lib/,-soname,$(COMPONENT).so -o $@ $(OBJECTS) $(LDFLAGS)
+else
 	$(CC) -Wl,-soname,$(COMPONENT).so -o $@ $(OBJECTS) $(LDFLAGS)
+endif
 
 -include $(OBJECTS:.o=.d)
 

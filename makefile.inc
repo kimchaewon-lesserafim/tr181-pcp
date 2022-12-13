@@ -42,3 +42,4 @@ PROCMONDIR ?= $(PREFIX)lib/processmonitor/scripts
 
 # default config options
 CONFIG_SAH_AMX_TR181_PCP_ORDER ?= 70
+CONFIG_SAH_AMX_TR181_PCP_CARES_RPATH ?= n
