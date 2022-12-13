@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.3 - 2022-12-13(10:08:22 +0000)
+
+### Fixes
+
+- Add option to compile with libraries installed at /opt/prplos
+
 ## Release v0.3.2 - 2022-12-09(09:30:56 +0000)
 
 ### Fixes
