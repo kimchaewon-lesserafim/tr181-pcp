@@ -69,7 +69,6 @@
 
 int main(void) {
     const struct CMUnitTest tests[] = {
-        cmocka_unit_test(test_can_start_plugin),
         cmocka_unit_test(test_add_client),
         cmocka_unit_test(test_add_server),
         cmocka_unit_test(test_add_inboundmapping),
@@ -78,7 +77,8 @@ int main(void) {
         cmocka_unit_test(test_change_inboundmapping),
         cmocka_unit_test(test_change_server),
         cmocka_unit_test(test_change_client),
-        cmocka_unit_test(test_can_stop_plugin),
+        cmocka_unit_test(test_remove_server),
+        cmocka_unit_test(test_add_disabled_server_and_then_enable_it),
     };
     return cmocka_run_group_tests(tests, test_setup, test_teardown);
 }

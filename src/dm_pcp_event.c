@@ -75,7 +75,7 @@
 #define NO_LONGER_ENABLED true
 #define DHCPV6_OPTION_AFTR 64
 
-#define waninterface_of(CLIENT) amxd_object_get_value(cstring_t, CLIENT->client_object, "WANInterface", NULL);
+#define waninterface_of(CLIENT) object_da_string(CLIENT->client_object, "WANInterface");
 
 typedef enum {
     ORIGIN_UNKNOWN = 0,
@@ -158,7 +158,7 @@ static void set_status(amxd_object_t* obj, enum pcp_status status) {
 static int append_filter(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
     amxc_var_t* var = (amxc_var_t*) priv;
     amxc_var_t* subvar = NULL;
-    char* ipaddress = amxd_object_get_value(cstring_t, instance, "RemoteHostIPAddress", NULL);
+    const char* ipaddress = object_da_string(instance, "RemoteHostIPAddress");
     uint32_t prefix = amxd_object_get_value(uint32_t, instance, "PrefixLength", NULL);
     uint32_t port = amxd_object_get_value(uint32_t, instance, "RemotePort", NULL);
     // todo RemotePortEndRange
@@ -168,7 +168,6 @@ static int append_filter(UNUSED amxd_object_t* templ, amxd_object_t* instance, v
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "prefix", prefix);
 
-    FREE(ipaddress);
     return 0;
 }
 
@@ -179,7 +178,7 @@ static int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void
     uint32_t lifetime = amxd_object_get_value(uint32_t, instance, "Lifetime", NULL);
     uint32_t port = amxd_object_get_value(uint32_t, instance, "InternalPort", NULL);
     int32_t protocol = amxd_object_get_value(int32_t, instance, "ProtocolNumber", NULL);
-    char* thirdparty_address = amxd_object_get_value(cstring_t, instance, "ThirdPartyAddress", NULL);
+    const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
     // todo SuggestedExternalIPAddress, SuggestedExternalPort(Range)
 
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
@@ -188,15 +187,11 @@ static int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
     if(!string_empty(thirdparty_address)) {
-        var = amxc_var_add_new_key(subvar, "thirdparty_address");
-        amxc_var_push(cstring_t, var, thirdparty_address);
-        thirdparty_address = NULL;
+        amxc_var_add_key(cstring_t, subvar, "thirdparty_address", thirdparty_address);
     }
 
     subsubvar = amxc_var_add_key(amxc_llist_t, subvar, "filter", NULL);
     amxd_object_for_all(instance, "Filter.*", append_filter, subsubvar);
-
-    FREE(thirdparty_address);
 
     return 0;
 }
@@ -208,7 +203,7 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
     amxc_var_t ret;
     amxc_var_t* var = NULL;
     uint32_t version = amxd_object_get_value(uint32_t, amxd_dm_findf(get_dm(), "PCP."), "PreferredVersion", NULL);
-    char* address = amxd_object_get_value(cstring_t, server_obj, "ServerAddressInUse", NULL);
+    const char* address = object_da_string(server_obj, "ServerAddressInUse");
     int rv = -1;
 
     SAH_TRACEZ_NOTICE(ME, "Enable server[%s]", name(server_obj));
@@ -217,11 +212,32 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
     amxc_var_init(&ret);
 
     if(string_empty(address)) {
+        const char* origin = object_da_string(server_obj, "Origin");
+        const char* nameoraddress = object_da_string(server_obj, "ServerNameOrAddress");
+
+        if(string_empty(nameoraddress) && (origin_of(origin) == ORIGIN_DHCPV6)) {
+            amxd_trans_t trans;
+            client_t* pcp_cfg = (client_t*) client_obj->priv;
+            int trans_rv = amxd_status_unknown_error;
+
+            nameoraddress = aftr_name(pcp_cfg);
+
+            when_str_empty_trace(nameoraddress, exit, INFO, "Waiting for dhcpv6 option 64 AFTR_NAME");
+
+            amxd_trans_init(&trans);
+            amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+            amxd_trans_select_object(&trans, server_obj);
+            amxd_trans_set_value(cstring_t, &trans, "ServerNameOrAddress", nameoraddress);
+            trans_rv = amxd_trans_apply(&trans, get_dm());
+            if(trans_rv != amxd_status_ok) {
+                SAH_TRACEZ_WARNING(ME, "Transaction failed");
+            }
+            amxd_trans_clean(&trans);
+            goto exit;
+        }
         SAH_TRACEZ_INFO(ME, "Server[%s] is waiting for ServerAddressInUse", name(server_obj));
         if(!pcp_is_waiting_for_getaddrinfo(server)) {
-            char* nameoraddress = amxd_object_get_value(cstring_t, server_obj, "ServerNameOrAddress", NULL);
             parse_nameoraddress(server, nameoraddress);
-            FREE(nameoraddress);
             goto exit;
         }
     }
@@ -239,9 +255,7 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
     amxd_object_for_all(server_obj, "InboundMapping.[Enable==true]", append_map, var);
 
     rv = amxm_execute_function("pcp", "pcp", "server-add", &args, &ret);
-    if(rv != 0) {
-        SAH_TRACEZ_ERROR(ME, "Failed to execute mod[pcp] func[server-add]");
-    }
+    when_false_trace(rv == 0, exit, ERROR, "Failed to execute mod[pcp] func[server-add]");
 
     set_status(server_obj, PCP_SUCCESS);
     server->added = true;
@@ -249,7 +263,6 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
 exit:
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
-    FREE(address);
     return 0;
 }
 
@@ -266,7 +279,11 @@ static int trans_set_status(UNUSED amxd_object_t* templ, amxd_object_t* instance
 }
 
 static int instance_close_firewall(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED void* priv) {
-    close_firewall(name(instance));
+    inmap_t* map = (inmap_t*) instance->priv;
+    if((map != NULL) && map->firewall_opened) {
+        close_firewall(name(instance));
+        map->firewall_opened = false;
+    }
     return 0;
 }
 
@@ -369,14 +386,13 @@ exit:
 
 static netmodel_query_t* open_query(client_t* pcp_cfg) {
     netmodel_query_t* query = NULL;
-    char* interface = waninterface_of(pcp_cfg);
+    const char* interface = waninterface_of(pcp_cfg);
 
     when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
 
     query = netmodel_openQuery_getDHCPOption(interface, "PCP", "req6", DHCPV6_OPTION_AFTR, netmodel_traverse_down, dhcpv6_option_aftr_query_cb, pcp_cfg);
 
 exit:
-    FREE(interface);
     return query;
 }
 
@@ -433,7 +449,7 @@ exit:
 }
 
 static bool activate_client(client_t* pcp_cfg) {
-    char* interface = waninterface_of(pcp_cfg);
+    const char* interface = waninterface_of(pcp_cfg);
 
     when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
 
@@ -443,7 +459,6 @@ static bool activate_client(client_t* pcp_cfg) {
     when_null_trace(pcp_cfg->isup_query, exit, ERROR, "Failed to open isUp query");
 
 exit:
-    FREE(interface);
     return true;
 }
 
@@ -507,7 +522,7 @@ exit:
 }
 
 static bool get_netdevname(client_t* pcp_cfg) {
-    char* interface = waninterface_of(pcp_cfg);
+    const char* interface = waninterface_of(pcp_cfg);
 
     if(string_empty(interface)) {
         SAH_TRACEZ_NOTICE(ME, "Interface is empty");
@@ -522,7 +537,6 @@ static bool get_netdevname(client_t* pcp_cfg) {
     when_null_trace(pcp_cfg->netdevname_query, exit, ERROR, "Failed to open NetDevName query");
 
 exit:
-    FREE(interface);
     return true;
 }
 
@@ -679,46 +693,23 @@ void _server_added(UNUSED const char* const sig_name,
     amxd_object_t* client_obj = NULL;
     origin_t origin = origin_of(GETP_CHAR(data, "parameters.Origin"));
     client_t* pcp_cfg = NULL;
-    server_t* server = NULL;
     bool enable = amxd_object_get_value(bool, server_obj, "Enable", NULL);
-    const char* nameoraddress = NULL;
 
     new_server(NULL, server_obj, NULL);
-    server = (server_t*) server_obj->priv;
-
-    when_false(enable, exit);
 
     if(origin != ORIGIN_STATIC) {
         amxd_param_t* param = amxd_object_get_param_def(server_obj, "ServerNameOrAddress");
         amxd_param_set_attr(param, amxd_pattr_persistent, false);
     }
 
+    when_false(enable, exit);
+
     client_obj = amxd_object_findf(templ, ".^");
     pcp_cfg = (client_t*) client_obj->priv;
 
     when_false_trace(client_is_ready(pcp_cfg), exit, INFO, "Client not ready");
 
-    if(origin == ORIGIN_DHCPV6) {
-        int rv = amxd_status_unknown_error;
-        amxd_trans_t trans;
-
-        nameoraddress = aftr_name(pcp_cfg);
-
-        when_str_empty_trace(nameoraddress, exit, INFO, "Waiting for dhcpv6 option 64 AFTR_NAME");
-
-        amxd_trans_init(&trans);
-        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-        amxd_trans_select_object(&trans, server_obj);
-        amxd_trans_set_value(cstring_t, &trans, "ServerNameOrAddress", nameoraddress);
-        rv = amxd_trans_apply(&trans, get_dm());
-        if(rv != amxd_status_ok) {
-            SAH_TRACEZ_WARNING(ME, "Transaction failed");
-        }
-        amxd_trans_clean(&trans);
-    } else {
-        nameoraddress = GETP_CHAR(data, "parameters.ServerNameOrAddress");
-        parse_nameoraddress(server, nameoraddress);
-    }
+    enable_server(NULL, server_obj, NULL);
 
 exit:
     return;
@@ -759,7 +750,7 @@ void _server_nameoraddress_changed(UNUSED const char* const sig_name,
     parse_nameoraddress(server, to);
 }
 
-void add_inboundmaping(amxd_object_t* obj) {
+void add_inboundmapping(amxd_object_t* obj) {
     amxd_object_t* server_obj = get_server_by_mapping(obj);
     amxd_object_t* client_obj = get_client_by_server(server_obj);
     amxc_var_t args;
@@ -793,7 +784,7 @@ exit:
     return;
 }
 
-void remove_inboundmaping(amxd_object_t* obj, bool enable) {
+void remove_inboundmapping(amxd_object_t* obj, bool enable) {
     amxd_object_t* server_obj = get_server_by_mapping(obj);
     amxd_object_t* client_obj = get_client_by_server(server_obj);
     amxc_var_t args;
@@ -801,6 +792,7 @@ void remove_inboundmaping(amxd_object_t* obj, bool enable) {
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
     client_t* pcp_cfg = (client_t*) client_obj->priv;
+    inmap_t* map = (inmap_t*) obj->priv;
     const char* mid = name(obj);
     enable &= pcp_cfg->enable &&
         (pcp_cfg->status == PCP_SUCCESS);
@@ -822,11 +814,19 @@ void remove_inboundmaping(amxd_object_t* obj, bool enable) {
     rv = amxm_execute_function("pcp", "pcp", "map-remove", &args, &ret);
     when_false_trace(rv == 0, exit, ERROR, "Failed to remove inbound mapping");
 
-    close_firewall(mid);
+    if((map != NULL) && map->firewall_opened) {
+        close_firewall(mid);
+        map->firewall_opened = false;
+    }
 
 exit:
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
+}
+
+static void new_inboundmapping(amxd_object_t* obj) {
+    free(obj->priv);
+    obj->priv = calloc(1, sizeof(inmap_t));
 }
 
 void _inboundmapping_added(UNUSED const char* const sig_name,
@@ -835,7 +835,8 @@ void _inboundmapping_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
 
-    add_inboundmaping(obj);
+    new_inboundmapping(obj);
+    add_inboundmapping(obj);
 }
 
 void _inboundmapping_changed(UNUSED const char* const sig_name,
@@ -846,9 +847,9 @@ void _inboundmapping_changed(UNUSED const char* const sig_name,
     bool is_disabling = (enable_var != NULL) && !GET_BOOL(enable_var, NULL);
 
     if(is_disabling) {
-        remove_inboundmaping(obj, NO_LONGER_ENABLED);
+        remove_inboundmapping(obj, NO_LONGER_ENABLED);
     } else {
-        add_inboundmaping(obj);
+        add_inboundmapping(obj);
     }
 }
 
@@ -858,7 +859,7 @@ void _filter_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* map_obj = amxd_object_findf(templ, ".^");
 
-    add_inboundmaping(map_obj);
+    add_inboundmapping(map_obj);
 }
 
 void _filter_changed(UNUSED const char* const sig_name,
@@ -867,7 +868,7 @@ void _filter_changed(UNUSED const char* const sig_name,
     amxd_object_t* filter_obj = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* map_obj = get_mapping_by_filter(filter_obj);
 
-    add_inboundmaping(map_obj);
+    add_inboundmapping(map_obj);
 }
 
 void _app_start(UNUSED const char* const sig_name,

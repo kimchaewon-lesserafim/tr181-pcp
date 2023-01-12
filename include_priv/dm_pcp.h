@@ -137,13 +137,6 @@ amxd_status_t _inboundmapping_destroy(amxd_object_t* object,
                                       amxc_var_t* const retval,
                                       void* priv);
 
-amxd_status_t _filter_destroy(amxd_object_t* object,
-                              amxd_param_t* param,
-                              amxd_action_t reason,
-                              const amxc_var_t* const args,
-                              amxc_var_t* const retval,
-                              void* priv);
-
 // methods
 
 // entry point

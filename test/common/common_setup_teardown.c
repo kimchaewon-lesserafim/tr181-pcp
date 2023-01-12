@@ -65,116 +65,109 @@
 #include <stdarg.h>
 #include <cmocka.h>
 #include <string.h>
-#include <event2/event.h>
 
 #include <amxc/amxc.h>
 #include <amxc/amxc_macros.h>
 #include <amxp/amxp.h>
-
 #include <amxd/amxd_dm.h>
 #include <amxd/amxd_object.h>
 #include <amxd/amxd_transaction.h>
 #include <amxd/amxd_path.h>
-
 #include <amxo/amxo.h>
-
 #include <amxb/amxb.h>
+#include <amxm/amxm.h>
 
 #include "mock.h"
+#include "dummy_backend.h"
+#include "mock_netmodel.h"
+#include "dm_pcp.h"
 #include "pcp.h"
 
-static amxd_dm_t* dummy_dm = NULL;
-static amxo_parser_t* dummy_parser = NULL;
+static amxd_dm_t* g_dm = NULL;
+static amxo_parser_t* g_parser = NULL;
 
 void handle_events(void) {
     while(amxp_signal_read() == 0) {
     }
 }
 
-enum type_of_query {
-    netdevname = 0,
-    isup,
-    req6,
-    last_type
-};
-
-static amxd_status_t _getResult(UNUSED amxd_object_t* object,
-                                UNUSED amxd_function_t* func,
-                                UNUSED amxc_var_t* args,
-                                UNUSED amxc_var_t* ret) {
-    static enum type_of_query type = 0; // might be better to use openQuery to save the type of query and netmodel instance
-    switch(type) {
-    case isup:
-        amxc_var_set(bool, ret, true);
-        break;
-    case req6: // dhcpv6 option 64 AFTR_NAME
-        amxc_var_set(cstring_t, ret, "aftr.example.com");
-        break;
-    default:
-        amxc_var_set(cstring_t, ret, "eth0"); // return NetDevName of NetModel.Intf.wan.
-    }
-    if(++type >= last_type) {                 // do reset
-        type = 0;
-    }
-    return amxd_status_ok;
+amxd_dm_t* unit_tests_dm(void) {
+    return g_dm;
 }
 
-static amxd_status_t _openQuery(UNUSED amxd_object_t* object,
-                                UNUSED amxd_function_t* func,
-                                UNUSED amxc_var_t* args,
-                                UNUSED amxc_var_t* ret) {
-    amxc_var_set(uint32_t, ret, 1);
-    return amxd_status_ok;
-}
-
-static amxd_status_t _closeQuery(UNUSED amxd_object_t* object,
-                                 UNUSED amxd_function_t* func,
-                                 UNUSED amxc_var_t* args,
-                                 UNUSED amxc_var_t* ret) {
-    return amxd_status_ok;
-}
-
-static amxd_status_t _resolvePath(UNUSED amxd_object_t* object,
-                                  UNUSED amxd_function_t* func,
-                                  UNUSED amxc_var_t* args,
-                                  amxc_var_t* ret) {
-    amxc_var_set_type(ret, AMXC_VAR_ID_LIST);
-    amxc_var_add(cstring_t, ret, "ip-wan");
-    return amxd_status_ok;
-}
-
-static void test_init_dummy_fn_resolvers(amxo_parser_t* parser) {
-    // NetModel
-    amxo_resolver_ftab_add(parser, "getResult", AMXO_FUNC(_getResult));
-    amxo_resolver_ftab_add(parser, "openQuery", AMXO_FUNC(_openQuery));
-    amxo_resolver_ftab_add(parser, "closeQuery", AMXO_FUNC(_closeQuery));
-    amxo_resolver_ftab_add(parser, "resolvePath", AMXO_FUNC(_resolvePath));
-}
-
-void test_init_dummy_dm(amxd_dm_t* dm, amxo_parser_t* parser) {
-    amxb_bus_ctx_t* bus_ctx = NULL;
+void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl) {
     amxd_object_t* root = NULL;
+    amxm_module_t* mod = NULL;
+    int retval = 0;
+    const char* default_odl =
+        "%config {"
+        "    include-dirs = ["
+        "        \"../../odl/\""
+        "    ];"
+        "    modules.mod-pcp = \"" MOD_PCP "\";"
+        "    modules.mod-firewall = \"../common/modules/mod-fw-dummy.so\";"
+        "}"
+        "include \"tr181-pcp_definition.odl\";"
+        "%define {"
+        "}";
 
-    dummy_dm = dm;
-    dummy_parser = parser;
+    if(odl == NULL) {
+        odl = default_odl;
+    }
 
-    test_register_dummy_be();
-    test_init_dummy_fn_resolvers(parser);
+    assert_int_equal(amxd_dm_new(&g_dm), amxd_status_ok);
+    assert_int_equal(amxo_parser_new(&g_parser), 0);
 
-    root = amxd_dm_get_root(dm);
+    root = amxd_dm_get_root(g_dm);
     assert_non_null(root);
 
-    assert_int_equal(amxo_parser_parse_file(parser, "../common/netmodel.odl", root), 0);
+    //events
+    amxo_resolver_ftab_add(g_parser, "app_start", AMXO_FUNC(_app_start));
+    amxo_resolver_ftab_add(g_parser, "debug_changed", AMXO_FUNC(_debug_changed));
+    amxo_resolver_ftab_add(g_parser, "client_added", AMXO_FUNC(_client_added));
+    amxo_resolver_ftab_add(g_parser, "client_changed", AMXO_FUNC(_client_changed));
+    amxo_resolver_ftab_add(g_parser, "client_destroy", AMXO_FUNC(_client_destroy));
+    amxo_resolver_ftab_add(g_parser, "server_added", AMXO_FUNC(_server_added));
+    amxo_resolver_ftab_add(g_parser, "server_changed", AMXO_FUNC(_server_changed));
+    amxo_resolver_ftab_add(g_parser, "server_nameoraddress_changed", AMXO_FUNC(_server_nameoraddress_changed));
+    amxo_resolver_ftab_add(g_parser, "server_destroy", AMXO_FUNC(_server_destroy));
+    amxo_resolver_ftab_add(g_parser, "inboundmapping_added", AMXO_FUNC(_inboundmapping_added));
+    amxo_resolver_ftab_add(g_parser, "inboundmapping_changed", AMXO_FUNC(_inboundmapping_changed));
+    amxo_resolver_ftab_add(g_parser, "inboundmapping_destroy", AMXO_FUNC(_inboundmapping_destroy));
+    amxo_resolver_ftab_add(g_parser, "filter_added", AMXO_FUNC(_filter_added));
+    amxo_resolver_ftab_add(g_parser, "filter_changed", AMXO_FUNC(_filter_changed));
 
-    // Create dummy/fake bus connections
-    assert_int_equal(amxb_connect(&bus_ctx, "dummy:/tmp/dummy.sock"), 0);
-    assert_int_equal(amxo_connection_add(parser, amxb_get_fd(bus_ctx), connection_read, "dummy:/tmp/dummy.sock", AMXO_BUS, bus_ctx), 0);
-    // Register data model
-    assert_int_equal(amxb_register(bus_ctx, dm), 0);
+    // to be able to use cmocka's expect_check
+    amxm_module_register(&mod, NULL, "unit_tests");
+    amxm_module_add_function(mod, "fw_set_pinhole", unit_tests_set_pinhole);
+    amxm_module_add_function(mod, "fw_delete_pinhole", unit_tests_delete_pinhole);
+    amxm_module_add_function(mod, "pcp_add_server", unit_tests_add_server);
+    amxm_module_add_function(mod, "pcp_remove_server", unit_tests_remove_server);
+    amxm_module_add_function(mod, "pcp_add_map", unit_tests_add_map);
+    amxm_module_add_function(mod, "pcp_remove_map", unit_tests_remove_map);
+
+    mock_netmodel_init(g_dm, g_parser, root);
+
+    dummy_backend_init(g_dm, g_parser);
+
+    retval = amxo_parser_parse_string(g_parser, odl, root);
+    printf("PARSER MESSAGE = %s\n", amxc_string_get(&g_parser->msg, 0));
+    assert_int_equal(retval, 0);
+
+    handle_events();
+
+    *dm = g_dm;
+    *parser = g_parser;
 }
 
-void test_clean_dummy_dm(UNUSED amxd_dm_t* dm, UNUSED amxo_parser_t* parser) {
-    test_unregister_dummy_be();
-    dummy_dm = NULL;
-    dummy_parser = NULL;
+void pcp_unit_test_teardown(void) {
+    amxp_sigmngr_emit_signal(&g_dm->sigmngr, "app:stop", NULL);
+    handle_events();
+
+    mock_netmodel_clean();
+
+    dummy_backend_clean();
+
+    amxo_parser_delete(&g_parser);
+    amxd_dm_delete(&g_dm);
 }

@@ -72,14 +72,64 @@
 #include <amxb/amxb_be.h>
 #include <amxb/amxb_connect.h>
 
-// dummy backend functions
-int test_register_dummy_be(void);
-int test_unregister_dummy_be(void);
-void connection_read(UNUSED int fd, UNUSED void* priv);
+typedef struct {
+    const char* id;
+    const char* interface;
+    const char* internal_client;
+    const char* origin;
+    int protocol;
+    bool enable;
+    uint32_t destination_port;
+} nsp_t;
 
-void test_init_dummy_dm(amxd_dm_t* dm, amxo_parser_t* parser);
-void test_clean_dummy_dm(amxd_dm_t* dm, amxo_parser_t* parser);
+typedef struct {
+    const char* clientid;
+    const char* id;
+    const char* ip_address;
+    uint32_t port;
+    amxc_var_t* maps;
+} nas_t;
 
+typedef struct {
+    const char* id;
+    const char* mapid;
+    uint32_t lifetime;
+    uint32_t port;
+    int32_t protocol;
+    const char* third_party_address;
+    amxc_var_t* filters;
+} nam_t;
+
+typedef struct {
+    const char* id;
+    const char* map_id;
+} nrm_t;
+
+void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl);
+void pcp_unit_test_teardown(void);
 void handle_events(void);
+amxd_dm_t* unit_tests_dm(void);
+
+void change_netdevname(const char* tr181_interface, const char* netdevname);
+void change_dhcp_option(const char* tr181_interface, const char* dnsservers);
+void change_dnsservers(const char* tr181_interface, const char* dnsservers);
+
+int pinhole_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data);
+int server_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data);
+int map_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data);
+
+int unit_tests_set_pinhole(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+int unit_tests_delete_pinhole(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+int unit_tests_add_server(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+int unit_tests_remove_server(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+int unit_tests_add_map(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+int unit_tests_remove_map(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+
+amxc_var_t* new_set_pinhole(nsp_t* ctx);
+amxc_var_t* new_delete_pinhole(const char* id);
+amxc_var_t* new_add_server(nas_t* ctx);
+amxc_var_t* new_remove_server(const char* name);
+amxc_var_t* new_add_map(nam_t* ctx);
+amxc_var_t* new_remove_map(nrm_t* ctx);
 
 #endif // __COMMON_MOCK_H__

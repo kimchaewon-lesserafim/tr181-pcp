@@ -70,25 +70,20 @@
 #include <amxm/amxm.h>
 #include <amxb/amxb.h>
 
-static amxc_var_t* set_pinhole_args = NULL;
-static amxc_var_t* delete_pinhole_args = NULL;
-static amxm_module_t* mod = NULL;
+static void call_mod_unit_test(const char* function, amxc_var_t* args) {
+    amxc_var_t ret;
+    amxc_var_init(&ret);
+    amxm_execute_function(NULL, "unit_tests", function, args, &ret);
+    amxc_var_clean(&ret);
+}
 
 static int set_pinhole(UNUSED const char* function_name,
                        amxc_var_t* args,
                        amxc_var_t* ret) {
-    amxc_var_t* var = NULL;
+    call_mod_unit_test("fw_set_pinhole", args);
 
     amxc_var_set_type(ret, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(cstring_t, ret, "id", GET_CHAR(args, "id"));
-
-    if(set_pinhole_args == NULL) {
-        amxc_var_new(&set_pinhole_args);
-        amxc_var_set_type(set_pinhole_args, AMXC_VAR_ID_LIST);
-    }
-
-    var = amxc_var_add_new(set_pinhole_args);
-    amxc_var_move(var, args);
 
     return 0;
 }
@@ -96,49 +91,28 @@ static int set_pinhole(UNUSED const char* function_name,
 static int delete_pinhole(UNUSED const char* function_name,
                           amxc_var_t* args,
                           UNUSED amxc_var_t* ret) {
-    amxc_var_t* var = NULL;
-
-    if(delete_pinhole_args == NULL) {
-        amxc_var_new(&delete_pinhole_args);
-        amxc_var_set_type(delete_pinhole_args, AMXC_VAR_ID_LIST);
-    }
-
-    var = amxc_var_add_new(delete_pinhole_args);
-    amxc_var_move(var, args);
+    call_mod_unit_test("fw_delete_pinhole", args);
     return 0;
 }
 
-static int test_get_set_pinhole_args(UNUSED const char* function_name,
-                                     UNUSED amxc_var_t* args,
-                                     amxc_var_t* ret) {
-    amxc_var_move(ret, set_pinhole_args); // test should call 'test_get_set_pinhole_args' to avoid memory leak
-    amxc_var_delete(&set_pinhole_args);
-    return 0;
-}
-
-static int test_get_delete_pinhole_args(UNUSED const char* function_name,
-                                        UNUSED amxc_var_t* args,
-                                        amxc_var_t* ret) {
-    amxc_var_move(ret, delete_pinhole_args); // test should call 'test_get_delete_pinhole_args' to avoid memory leak
-    amxc_var_delete(&delete_pinhole_args);
-    return 0;
-}
+typedef struct {
+    const char* name;
+    amxm_callback_t callback;
+} function_t;
 
 static AMXM_CONSTRUCTOR module_start(void) {
     amxm_shared_object_t* so = amxm_so_get_current();
+    amxm_module_t* mod = NULL;
+    function_t function[] = {
+        {"set_pinhole", set_pinhole},
+        {"delete_pinhole", delete_pinhole},
+        {NULL, 0}
+    };
 
     amxm_module_register(&mod, so, "fw");
-    amxm_module_add_function(mod, "set_pinhole", set_pinhole);
-    amxm_module_add_function(mod, "delete_pinhole", delete_pinhole);
+    for(size_t i = 0; function[i].name != NULL; i++) {
+        amxm_module_add_function(mod, function[i].name, function[i].callback);
+    }
 
-    // helpers for the unit tests
-    amxm_module_add_function(mod, "test_get_set_pinhole_args", test_get_set_pinhole_args);
-    amxm_module_add_function(mod, "test_get_delete_pinhole_args", test_get_delete_pinhole_args);
-
-    return 0;
-}
-
-static AMXM_DESTRUCTOR module_stop(void) {
-    amxm_module_deregister(&mod);
     return 0;
 }

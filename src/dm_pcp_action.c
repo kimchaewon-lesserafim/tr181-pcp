@@ -85,6 +85,8 @@ amxd_status_t _client_destroy(amxd_object_t* obj,
                      exit,
                      status = amxd_status_ok);
 
+    when_null_status(pcp_cfg, exit, status = amxd_status_ok);
+
     deactivate_client(pcp_cfg, DEACTIVATE_DONT_UPDATE_STATUS);
     FREE(obj->priv);
 
@@ -109,6 +111,8 @@ amxd_status_t _server_destroy(amxd_object_t* obj,
     when_true_status(amxd_object_get_type(obj) == amxd_object_template,
                      exit,
                      status = amxd_status_ok);
+
+    when_null_status(server, exit, status = amxd_status_ok);
 
     disable_server(NULL, obj, NULL);
 
@@ -136,32 +140,9 @@ amxd_status_t _inboundmapping_destroy(amxd_object_t* obj,
                      exit,
                      status = amxd_status_ok);
 
-    remove_inboundmaping(obj, amxd_object_get_value(bool, obj, "Enable", NULL));
+    remove_inboundmapping(obj, amxd_object_get_value(bool, obj, "Enable", NULL));
 
-    status = amxd_status_ok;
-exit:
-    return status;
-}
-
-amxd_status_t _filter_destroy(amxd_object_t* obj,
-                              UNUSED amxd_param_t* param,
-                              amxd_action_t reason,
-                              UNUSED const amxc_var_t* const args,
-                              UNUSED amxc_var_t* const retval,
-                              UNUSED void* priv) {
-    amxd_status_t status = amxd_status_unknown_error;
-    amxd_object_t* map_obj = NULL;
-
-    when_true_status(reason != action_object_destroy,
-                     exit,
-                     status = amxd_status_function_not_implemented);
-
-    when_true_status(amxd_object_get_type(obj) == amxd_object_template,
-                     exit,
-                     status = amxd_status_ok);
-
-    map_obj = amxd_object_findf(obj, ".^.^");
-    add_inboundmaping(map_obj);
+    FREE(obj->priv);
 
     status = amxd_status_ok;
 exit:

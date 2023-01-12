@@ -162,7 +162,6 @@
              */
             %persistent object Filter[] {
                 counted with FilterNumberOfEntries;
-                on action destroy call filter_destroy;
 
                 /**
                  * A non-volatile unique key used to reference this instance.

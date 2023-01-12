@@ -73,7 +73,12 @@
 #include <amxm/amxm.h>
 #include <amxb/amxb.h>
 
-static amxm_module_t* mod = NULL;
+static void call_mod_unit_test(const char* function, amxc_var_t* args) {
+    amxc_var_t ret;
+    amxc_var_init(&ret);
+    amxm_execute_function(NULL, "unit_tests", function, args, &ret);
+    amxc_var_clean(&ret);
+}
 
 static void enable_map(void) {
     amxc_var_t args;
@@ -101,28 +106,32 @@ static void enable_map(void) {
 }
 
 static int dummy_map_add(UNUSED const char* function_name,
-                         UNUSED amxc_var_t* args,
+                         amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
+    call_mod_unit_test("pcp_add_map", args);
     enable_map();
     return 0;
 }
 
 static int dummy_map_remove(UNUSED const char* function_name,
-                            UNUSED amxc_var_t* args,
+                            amxc_var_t* args,
                             UNUSED amxc_var_t* ret) {
+    call_mod_unit_test("pcp_remove_map", args);
     return 0;
 }
 
 static int dummy_server_add(UNUSED const char* function_name,
-                            UNUSED amxc_var_t* args,
+                            amxc_var_t* args,
                             UNUSED amxc_var_t* ret) {
+    call_mod_unit_test("pcp_add_server", args);
     enable_map();
     return 0;
 }
 
 static int dummy_server_remove(UNUSED const char* function_name,
-                               UNUSED amxc_var_t* args,
+                               amxc_var_t* args,
                                UNUSED amxc_var_t* ret) {
+    call_mod_unit_test("pcp_remove_server", args);
     return 0;
 }
 
@@ -145,23 +154,30 @@ static int dummy_not_implemented(UNUSED const char* function_name,
     return 0;
 }
 
+typedef struct {
+    const char* name;
+    amxm_callback_t callback;
+} function_t;
+
 static AMXM_CONSTRUCTOR module_start(void) {
     amxm_shared_object_t* so = amxm_so_get_current();
+    amxm_module_t* mod = NULL;
+    function_t function[] = {
+        {"map-add", dummy_map_add},
+        {"map-remove", dummy_map_remove},
+        {"read-handler", dummy_not_implemented},
+        {"server-add", dummy_server_add},
+        {"server-remove", dummy_server_remove},
+        {"supported-versions", dummy_supported_versions},
+        {"supported-options", dummy_supported_options},
+        {"debug", dummy_not_implemented},
+        {NULL, 0}
+    };
 
     amxm_module_register(&mod, so, "pcp");
-    amxm_module_add_function(mod, "map-add", dummy_map_add);
-    amxm_module_add_function(mod, "map-remove", dummy_map_remove);
-    amxm_module_add_function(mod, "read-handler", dummy_not_implemented);
-    amxm_module_add_function(mod, "server-add", dummy_server_add);
-    amxm_module_add_function(mod, "server-remove", dummy_server_remove);
-    amxm_module_add_function(mod, "supported-versions", dummy_supported_versions);
-    amxm_module_add_function(mod, "supported-options", dummy_supported_options);
-    amxm_module_add_function(mod, "debug", dummy_not_implemented);
+    for(size_t i = 0; function[i].name != NULL; i++) {
+        amxm_module_add_function(mod, function[i].name, function[i].callback);
+    }
 
-    return 0;
-}
-
-static AMXM_DESTRUCTOR module_stop(void) {
-    amxm_module_deregister(&mod);
     return 0;
 }

@@ -130,16 +130,24 @@ typedef struct {
     bool added;
 } server_t;
 
+typedef struct {
+    bool firewall_opened;
+} inmap_t;
+
 static inline const char* name(amxd_object_t* obj) {
     return amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
+}
+
+static inline const char* object_da_string(amxd_object_t* object, const char* name) {
+    return GET_CHAR(amxd_object_get_param_value(object, name), NULL);
 }
 
 amxd_dm_t* get_dm(void);
 amxo_parser_t* get_parser(void);
 const char* pcpstatus_to_str(enum pcp_status pcpstatus);
 int disable_server(amxd_object_t* templ, amxd_object_t* instance, void* priv);
-void add_inboundmaping(amxd_object_t* obj);
-void remove_inboundmaping(amxd_object_t* obj, bool enable);
+void add_inboundmapping(amxd_object_t* obj);
+void remove_inboundmapping(amxd_object_t* obj, bool enable);
 void deactivate_client(client_t* pcp_cfg, int flags);
 int update_data_model_with_addrinfo(server_t* server);
 int enable_server(amxd_object_t* templ, amxd_object_t* server_obj, void* priv);

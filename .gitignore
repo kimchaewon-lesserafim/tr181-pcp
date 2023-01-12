@@ -1,2 +1,5 @@
 output/*
 **/run_test
+**/*.d
+**/*.so
+**/*.o
