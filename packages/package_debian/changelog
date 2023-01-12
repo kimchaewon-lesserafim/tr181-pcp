@@ -1,3 +1,9 @@
+tr181-pcp (0.3.4) unstable; urgency=medium
+
+  * can't enable server when the server instance was added with Enable==False
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 12 Jan 2023 10:49:34 +0000
+
 tr181-pcp (0.3.3) unstable; urgency=medium
 
   * Add option to compile with libraries installed at /opt/prplos

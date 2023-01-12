@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.4 - 2023-01-12(10:49:34 +0000)
+
+### Fixes
+
+- can't enable server when the server instance was added with Enable==False
+
 ## Release v0.3.3 - 2022-12-13(10:08:22 +0000)
 
 ### Fixes
