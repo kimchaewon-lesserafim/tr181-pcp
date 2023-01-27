@@ -211,6 +211,8 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
     amxc_var_init(&args);
     amxc_var_init(&ret);
 
+    when_true(server->added, exit);
+
     if(string_empty(address)) {
         const char* origin = object_da_string(server_obj, "Origin");
         const char* nameoraddress = object_da_string(server_obj, "ServerNameOrAddress");
@@ -346,6 +348,16 @@ static int trans_set_nameoraddress(UNUSED amxd_object_t* templ, amxd_object_t* i
     return 0;
 }
 
+static int cancel_getaddrinfo_obj_cb(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED void* priv) {
+    server_t* server = (server_t*) instance->priv;
+    when_null_trace(server, exit, ERROR, "Server private data is NULL");
+    if(pcp_is_waiting_for_getaddrinfo(server)) {
+        pcp_cancel_getaddrinfo(server);
+    }
+exit:
+    return 0;
+}
+
 static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_var_t* result, void* priv) {
     client_t* pcp_cfg = (client_t*) priv;
     const char* aftr_name = GET_CHAR(result, NULL);
@@ -406,7 +418,7 @@ static void enable_all(client_t* pcp_cfg) {
         }
     }
 
-    amxd_object_for_all(pcp_cfg->client_object, "Server.[Enable==true && Origin!='DHCPv6'].", enable_server, NULL);
+    amxd_object_for_all(pcp_cfg->client_object, "Server.[Enable==true && Status=='Disabled'].", enable_server, NULL);
 
     set_status(pcp_cfg->client_object, PCP_SUCCESS);
 }
@@ -429,6 +441,8 @@ static void is_up_query_cb(UNUSED const char* sig_name,
         if(!isup) {
             SAH_TRACEZ_WARNING(ME, "PCP will be disable due to Interface changes");
             pcp_cfg->status = PCP_DISABLED;
+            amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", cancel_getaddrinfo_obj_cb, NULL);
+            CLOSE_QUERY(pcp_cfg->dhcpv6_query);
         } else {
             SAH_TRACEZ_NOTICE(ME, "PCP already enabled.");
         }
