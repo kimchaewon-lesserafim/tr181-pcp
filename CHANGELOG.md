@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.5 - 2023-01-27(11:12:23 +0000)
+
+### Fixes
+
+- Sometimes PCP server stays disabled even though it is enabled
+
 ## Release v0.3.4 - 2023-01-12(10:49:34 +0000)
 
 ### Fixes
