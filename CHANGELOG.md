@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.0 - 2023-01-31(11:47:57 +0000)
+
+### New
+
+- Add global Enable parameter to PCP datamodel
+
 ## Release v0.3.5 - 2023-01-27(11:12:23 +0000)
 
 ### Fixes

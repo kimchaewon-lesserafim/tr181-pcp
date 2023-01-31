@@ -1,3 +1,9 @@
+tr181-pcp (0.4.0) unstable; urgency=medium
+
+  * Add global Enable parameter to PCP datamodel
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 31 Jan 2023 11:47:58 +0000
+
 tr181-pcp (0.3.5) unstable; urgency=medium
 
   * Sometimes PCP server stays disabled even though it is enabled
