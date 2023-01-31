@@ -112,6 +112,7 @@ void test_add_client(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client");
     amxd_trans_add_inst(&trans, 0, "client-1");
     amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2.");
+    amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     handle_events();
 
@@ -513,4 +514,109 @@ void test_add_disabled_server_and_then_enable_it(UNUSED void** state) {
 
     amxd_trans_clean(&trans);
     amxc_var_delete(&s1);
+}
+
+void test_enable_and_disable_pcp(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* client = NULL;
+    char* status = NULL;
+    amxc_var_t* s1_b = new_remove_server("server-2");
+    nas_t add_server[] = {
+        {.clientid = "client-1", .id = "server-2", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
+    };
+    amxc_var_t* s1 = new_add_server(&add_server[0]);
+    amxc_string_t pcp_enable;
+    const char* prefix = pcp_get_prefix();
+    assert_non_null(prefix);
+
+    amxc_string_init(&pcp_enable, 0);
+    amxc_string_setf(&pcp_enable, "%sEnable", prefix);
+
+    print_message("change parameter 'PCP.Client.client-1.Enable' to false\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.");
+    amxd_trans_set_value(bool, &trans, "Enable", false);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
+
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("add second PCP client instance\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client");
+    amxd_trans_add_inst(&trans, 0, "client-2");
+    amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2.");
+    amxd_trans_set_value(bool, &trans, "Enable", false);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("status of 'PCP.Client.client-1.' should be disabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-1.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+    free(status);
+
+    print_message("status of 'PCP.Client.client-2.' should be disabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-2.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+    free(status);
+
+    print_message("enable PCP\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.");
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(bool, &trans, amxc_string_get(&pcp_enable, 0), true);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    expect_check(unit_tests_add_server, args, server_equal_check, s1);
+
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("status of 'PCP.Client.client-1.' should be enabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-1.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    print_message("status of 'PCP.Client.client-2.' should be enabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-2.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    print_message("disable PCP\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.");
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(bool, &trans, amxc_string_get(&pcp_enable, 0), false);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
+
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("status of 'PCP.Client.client-1.' should be disabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-1.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+    free(status);
+
+    print_message("status of 'PCP.Client.client-2.' should be disabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-2.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+
+    free(status);
+    amxc_var_delete(&s1);
+    amxc_var_delete(&s1_b);
+    amxc_string_clean(&pcp_enable);
 }

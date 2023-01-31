@@ -111,6 +111,10 @@ void _debug_changed(const char* const sig_name,
                     const amxc_var_t* const data,
                     void* const priv);
 
+void _enable_changed(const char* const sig_name,
+                     const amxc_var_t* const data,
+                     void* const priv);
+
 void _print_event(const char* const sig_name,
                   const amxc_var_t* const data,
                   void* const priv);

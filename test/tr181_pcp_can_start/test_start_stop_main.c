@@ -79,6 +79,7 @@ int main(void) {
         cmocka_unit_test(test_change_client),
         cmocka_unit_test(test_remove_server),
         cmocka_unit_test(test_add_disabled_server_and_then_enable_it),
+        cmocka_unit_test(test_enable_and_disable_pcp),
     };
     return cmocka_run_group_tests(tests, test_setup, test_teardown);
 }

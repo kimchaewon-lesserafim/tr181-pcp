@@ -338,13 +338,23 @@ exit:
 
 struct tsn_priv {
     amxd_trans_t* trans;
-    const char* name;
+    union {
+        const char* name;
+        bool enable;
+    } value;
 };
 
 static int trans_set_nameoraddress(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
     struct tsn_priv* data = (struct tsn_priv*) priv;
     amxd_trans_select_object(data->trans, instance);
-    amxd_trans_set_value(cstring_t, data->trans, "ServerNameOrAddress", data->name);
+    amxd_trans_set_value(cstring_t, data->trans, "ServerNameOrAddress", data->value.name);
+    return 0;
+}
+
+static int trans_set_client_enable(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
+    struct tsn_priv* data = (struct tsn_priv*) priv;
+    amxd_trans_select_object(data->trans, instance);
+    amxd_trans_set_value(bool, data->trans, "Enable", data->value.enable);
     return 0;
 }
 
@@ -363,7 +373,7 @@ static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_
     const char* aftr_name = GET_CHAR(result, NULL);
     int rv = amxd_status_unknown_error;
     amxd_trans_t trans;
-    struct tsn_priv data = {&trans, ""};
+    struct tsn_priv data = {&trans, {.name = ""}};
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -384,7 +394,7 @@ static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_
         free(pcp_cfg->dhcpv6_option_aftr);
         pcp_cfg->dhcpv6_option_aftr = strdup(aftr_name);
 
-        data.name = aftr_name;
+        data.value.name = aftr_name;
         amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", trans_set_nameoraddress, &data);
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
@@ -479,7 +489,7 @@ exit:
 void deactivate_client(client_t* pcp_cfg, int flags) {
     int rv = amxd_status_unknown_error;
     amxd_trans_t trans;
-    struct tsn_priv data = {&trans, ""};
+    struct tsn_priv data = {&trans, {.name = ""}};
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -912,6 +922,37 @@ void _debug_changed(UNUSED const char* const sig_name,
 exit:
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
+}
+
+void _enable_changed(UNUSED const char* const sig_name,
+                     const amxc_var_t* const data,
+                     UNUSED void* const priv) {
+    amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
+    bool enable = false;
+    amxd_trans_t trans;
+    struct tsn_priv trans_data;
+    const char* prefix = pcp_get_prefix();
+    amxc_string_t pcp_enable;
+
+    amxc_string_init(&pcp_enable, 0);
+    amxd_trans_init(&trans);
+
+    when_null_trace(prefix, exit, ERROR, "Failed to retrieve prefix");
+    amxc_string_setf(&pcp_enable, "%sEnable", prefix);
+
+    enable = amxd_object_get_value(bool, obj, amxc_string_get(&pcp_enable, 0), NULL);
+    trans_data.trans = &trans;
+    trans_data.value.enable = enable;
+
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&trans, obj);
+
+    amxd_object_for_all(obj, "Client.*.", trans_set_client_enable, &trans_data);
+    when_failed_trace(amxd_trans_apply(&trans, get_dm()), exit, ERROR, "Transaction failed");
+
+exit:
+    amxc_string_clean(&pcp_enable);
+    amxd_trans_clean(&trans);
 }
 
 // Debugging - print events - activate in odl

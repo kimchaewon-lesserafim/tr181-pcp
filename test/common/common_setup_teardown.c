@@ -83,6 +83,8 @@
 #include "dm_pcp.h"
 #include "pcp.h"
 
+#define PREFIX "X_PRPL-COM_"
+
 static amxd_dm_t* g_dm = NULL;
 static amxo_parser_t* g_parser = NULL;
 
@@ -106,6 +108,7 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
         "    ];"
         "    modules.mod-pcp = \"" MOD_PCP "\";"
         "    modules.mod-firewall = \"../common/modules/mod-fw-dummy.so\";"
+        "    prefix_ = \"" PREFIX "\";"
         "}"
         "include \"tr181-pcp_definition.odl\";"
         "%define {"
@@ -136,6 +139,7 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
     amxo_resolver_ftab_add(g_parser, "inboundmapping_destroy", AMXO_FUNC(_inboundmapping_destroy));
     amxo_resolver_ftab_add(g_parser, "filter_added", AMXO_FUNC(_filter_added));
     amxo_resolver_ftab_add(g_parser, "filter_changed", AMXO_FUNC(_filter_changed));
+    amxo_resolver_ftab_add(g_parser, "enable_changed", AMXO_FUNC(_enable_changed));
 
     // to be able to use cmocka's expect_check
     amxm_module_register(&mod, NULL, "unit_tests");

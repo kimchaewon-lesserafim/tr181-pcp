@@ -31,6 +31,12 @@
          * @version 1.0
          */
         %protected bool Debug = false;
+
+        /**
+         * Enables or disables PCP.
+         * @version 1.0
+         */
+        %persistent bool '${prefix_}Enable' = false;
     }
 }
 
@@ -38,5 +44,7 @@ include "tr181-pcp_client.odl";
 
 %populate {
     on event regexp("dm:object-changed") call debug_changed
-        filter 'path matches "PCP\.$" && contains("parameters.Debug")'; 
+        filter 'path matches "PCP\.$" && contains("parameters.Debug")';
+    on event "dm:object-changed" call enable_changed
+        filter 'path matches "PCP\.$" && contains("parameters.${prefix_}Enable")';
 }
