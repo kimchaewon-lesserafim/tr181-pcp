@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.4.1 - 2023-03-09(09:17:38 +0000)
+
+### Other
+
+- [Config] enable configurable coredump generation
+
 ## Release v0.4.0 - 2023-01-31(11:47:57 +0000)
 
 ### New
