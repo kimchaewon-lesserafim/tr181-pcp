@@ -120,13 +120,20 @@ typedef struct {
 } client_t;
 
 typedef struct {
-    struct ares_options ares_options;
-    ares_channel ares_channel;
-    amxc_var_t* ares_fds;
-    amxp_timer_t* timer_dns;
-    amxp_timer_t* timer_destroy_ares_channel;
-    amxc_var_t* addrinfo;
+    struct {
+        struct ares_addrinfo_hints hints;
+        struct ares_options options;
+        ares_channel channel;
+        amxc_var_t* fds;
+        amxp_timer_t* getaddrinfo;
+        amxp_timer_t* retransmission;
+        amxc_var_t* addrinfo;
+        amxc_var_t intervals;
+        amxc_var_t* interval;
+        int optmask;
+    } async_dns;
     amxd_object_t* object;
+    char* domain_name;
     bool added;
 } server_t;
 
@@ -152,6 +159,7 @@ void remove_inboundmapping(amxd_object_t* obj, bool enable);
 void deactivate_client(client_t* pcp_cfg, int flags);
 int update_data_model_with_addrinfo(server_t* server);
 int enable_server(amxd_object_t* templ, amxd_object_t* server_obj, void* priv);
+void set_status(amxd_object_t* obj, enum pcp_status status);
 
 void pcp_getaddrinfo(server_t* server, const char* nameoraddress);
 void pcp_cancel_getaddrinfo(server_t* server);

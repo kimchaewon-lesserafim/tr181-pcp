@@ -121,6 +121,13 @@
              */
             %read-only string Capabilities = "";
 
+            /**
+             * Retransmission strategy to resolve ServerNameOrAddress, comma separated list, expressed in milliseconds.
+             * Every value expresses the interval since the previous transmission.
+             * @version 1.0
+             */
+            %protected %persistent csv_string RetransmissionStrategy = "2000,4000,8000,16000,32000,64000";
+
             // object InboundMapping see tr181-pcp_inboundmapping.odl
 
             // object OutboundMapping see tr181-pcp_outboundmapping.odl

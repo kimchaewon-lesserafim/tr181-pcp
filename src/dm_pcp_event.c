@@ -144,7 +144,7 @@ static inline const char* aftr_name(client_t* pcp_cfg) {
     return pcp_cfg->dhcpv6_option_aftr;
 }
 
-static void set_status(amxd_object_t* obj, enum pcp_status status) {
+void set_status(amxd_object_t* obj, enum pcp_status status) {
     amxd_trans_t trans;
 
     amxd_trans_init(&trans);
@@ -206,7 +206,7 @@ int enable_server(UNUSED amxd_object_t* templ, amxd_object_t* server_obj, UNUSED
     const char* address = object_da_string(server_obj, "ServerAddressInUse");
     int rv = -1;
 
-    SAH_TRACEZ_NOTICE(ME, "Enable server[%s]", name(server_obj));
+    SAH_TRACEZ_INFO(ME, "Enable server[%s]", name(server_obj));
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
@@ -317,7 +317,6 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
         SAH_TRACEZ_ERROR(ME, "Failed to execute mod[pcp] func[server-remove]");
     }
 
-    trans_set_status(NULL, instance, &data);
     amxd_trans_select_object(&trans, instance);
     amxd_trans_set_value(cstring_t, &trans, "ServerAddressInUse", "");
     amxd_object_for_all(instance, "InboundMapping.[Enable==true].", trans_set_status, &data);
@@ -332,6 +331,7 @@ int disable_server(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED 
     amxd_trans_clean(&trans);
 
 exit:
+    set_status(instance, PCP_DISABLED);
     server->added = false;
     return 0;
 }
@@ -449,16 +449,16 @@ static void is_up_query_cb(UNUSED const char* sig_name,
 
     if(pcp_cfg->status == PCP_SUCCESS) {
         if(!isup) {
-            SAH_TRACEZ_WARNING(ME, "PCP will be disable due to Interface changes");
+            SAH_TRACEZ_INFO(ME, "PCP will be disable due to Interface changes");
             pcp_cfg->status = PCP_DISABLED;
             amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", cancel_getaddrinfo_obj_cb, NULL);
             CLOSE_QUERY(pcp_cfg->dhcpv6_query);
         } else {
-            SAH_TRACEZ_NOTICE(ME, "PCP already enabled.");
+            SAH_TRACEZ_INFO(ME, "PCP already enabled.");
         }
     } else {
         if(isup) {
-            SAH_TRACEZ_WARNING(ME, "PCP will be enabled");
+            SAH_TRACEZ_INFO(ME, "PCP will be enabled");
             pcp_cfg->status = PCP_SUCCESS;
             if(pcp_cfg->enable) {
                 enable_all(pcp_cfg);
@@ -631,7 +631,7 @@ int update_data_model_with_addrinfo(server_t* server) {
 
     // todo check if current ServerAddressInUse is in server->addrinfo and make it the first item?
 
-    amxc_var_for_each(var, server->addrinfo) {
+    amxc_var_for_each(var, server->async_dns.addrinfo) {
         const char* address = GET_CHAR(var, "address");
         if(first == NULL) {
             first = var;

@@ -125,7 +125,7 @@ static int event_loop_add_fd(UNUSED const char* function_name,
     var = amxc_var_get_key(&read_handlers, key, AMXC_VAR_FLAG_DEFAULT);
     if(NULL != var) {
         int fd_old = amxc_var_constcast(fd_t, GET_ARG(var, "fd"));
-        SAH_TRACEZ_NOTICE(ME, "Remove fd[%s] from event loop", GET_CHAR(var, "id"));
+        SAH_TRACEZ_INFO(ME, "Remove fd[%s] from event loop", GET_CHAR(var, "id"));
         amxo_connection_remove(get_parser(), fd_old);
     }
 
@@ -135,7 +135,7 @@ static int event_loop_add_fd(UNUSED const char* function_name,
         }
         amxc_var_move(var, args);
 
-        SAH_TRACEZ_NOTICE(ME, "Add fd[%s] to event loop", key);
+        SAH_TRACEZ_INFO(ME, "Add fd[%s] to event loop", key);
 
         amxo_connection_add(get_parser(), fd, read_handler, NULL, AMXO_CUSTOM, var);
     }
