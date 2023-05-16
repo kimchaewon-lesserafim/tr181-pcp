@@ -346,7 +346,7 @@ static void flow_change_notify(pcp_flow_t* f, UNUSED struct sockaddr* src_addr, 
         char ntop_buff[INET6_ADDRSTRLEN];
         inet_ntop(AF_INET6, &info->ext_ip, ntop_buff, sizeof(ntop_buff));
         amxc_var_add_key(cstring_t, &args, "external-ip", ntop_buff);
-        amxc_var_add_key(uint32_t, &args, "external-port", info->ext_port);
+        amxc_var_add_key(uint32_t, &args, "external-port", ntohs(info->ext_port));
     }
 
     amxm_execute_function(NULL, "core", "map-state-changed", &args, &ret);
