@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.1 - 2023-05-16(10:17:53 +0000)
+
+### Fixes
+
+- traffic not forwarded to the third party ipv4 address
+
 ## Release v0.6.0 - 2023-03-23(15:23:20 +0000)
 
 ### Other
