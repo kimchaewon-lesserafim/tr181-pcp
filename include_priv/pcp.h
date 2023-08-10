@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (c) 2022 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2022 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -151,7 +153,7 @@ static inline const char* object_da_string(amxd_object_t* object, const char* na
 
 amxd_dm_t* get_dm(void);
 amxo_parser_t* get_parser(void);
-const char* pcp_get_prefix(void);
+const char* vendor_prefix(void);
 const char* pcpstatus_to_str(enum pcp_status pcpstatus);
 int disable_server(amxd_object_t* templ, amxd_object_t* instance, void* priv);
 void add_inboundmapping(amxd_object_t* obj);
@@ -173,6 +175,14 @@ bool open_firewall(
     const char* interface
     );
 bool close_firewall(const char* id);
+
+void all_clients_set_enable(amxd_object_t* obj, bool enable);
+int new_client(amxd_object_t* templ, amxd_object_t* obj, void* priv);
+const char* aftr_name(client_t* pcp_cfg);
+bool client_is_ready(client_t* pcp_cfg);
+
+int new_server(amxd_object_t* templ, amxd_object_t* obj, void* priv);
+void all_servers_set_nameoraddress(amxd_object_t* obj, const char* nameoraddress);
 
 #ifdef __cplusplus
 }

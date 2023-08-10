@@ -76,9 +76,9 @@
 #include <amxo/amxo.h>
 #include <amxb/amxb.h>
 #include <amxm/amxm.h>
+#include <amxut/amxut_bus.h>
 
 #include "mock.h"
-#include "dummy_backend.h"
 #include "mock_netmodel.h"
 #include "dm_pcp.h"
 #include "pcp.h"
@@ -87,11 +87,6 @@
 
 static amxd_dm_t* g_dm = NULL;
 static amxo_parser_t* g_parser = NULL;
-
-void handle_events(void) {
-    while(amxp_signal_read() == 0) {
-    }
-}
 
 amxd_dm_t* unit_tests_dm(void) {
     return g_dm;
@@ -118,8 +113,10 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
         odl = default_odl;
     }
 
-    assert_int_equal(amxd_dm_new(&g_dm), amxd_status_ok);
-    assert_int_equal(amxo_parser_new(&g_parser), 0);
+    g_dm = amxut_bus_dm();
+    g_parser = amxut_bus_parser();
+    assert_non_null(g_parser);
+    assert_non_null(g_dm);
 
     root = amxd_dm_get_root(g_dm);
     assert_non_null(root);
@@ -152,8 +149,6 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
 
     mock_netmodel_init(g_dm, g_parser, root);
 
-    dummy_backend_init(g_dm, g_parser);
-
     retval = amxo_parser_parse_string(g_parser, odl, root);
     printf("PARSER MESSAGE = %s\n", amxc_string_get(&g_parser->msg, 0));
     assert_int_equal(retval, 0);
@@ -170,8 +165,6 @@ void pcp_unit_test_teardown(void) {
 
     mock_netmodel_clean();
 
-    dummy_backend_clean();
-
-    amxo_parser_delete(&g_parser);
-    amxd_dm_delete(&g_dm);
+    g_parser = NULL;
+    g_dm = NULL;
 }

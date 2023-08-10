@@ -74,6 +74,7 @@
 #include <amxd/amxd_transaction.h>
 #include <amxo/amxo.h>
 #include <amxm/amxm.h>
+#include <amxut/amxut_bus.h>
 
 #include "dm_pcp.h"
 #include "pcp.h"
@@ -83,7 +84,8 @@
 static amxd_dm_t* dm = NULL;
 static amxo_parser_t* parser = NULL;
 
-int test_setup(UNUSED void** state) {
+int test_setup(void** state) {
+    amxut_bus_setup(state);
     pcp_unit_test_setup(&dm, &parser, NULL);
 
     assert_int_equal(_pcp_main(0, dm, parser), 0);
@@ -94,10 +96,11 @@ int test_setup(UNUSED void** state) {
     return 0;
 }
 
-int test_teardown(UNUSED void** state) {
+int test_teardown(void** state) {
     assert_int_equal(_pcp_main(1, dm, parser), 0);
 
     pcp_unit_test_teardown();
+    amxut_bus_teardown(state);
 
     return 0;
 }
@@ -526,7 +529,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     };
     amxc_var_t* s1 = new_add_server(&add_server[0]);
     amxc_string_t pcp_enable;
-    const char* prefix = pcp_get_prefix();
+    const char* prefix = vendor_prefix();
     assert_non_null(prefix);
 
     amxc_string_init(&pcp_enable, 0);

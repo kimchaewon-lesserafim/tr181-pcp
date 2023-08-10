@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (c) 2022 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2022 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -86,8 +88,9 @@ static inline amxc_var_t* get_config(void) {
     return pcp_parser != NULL ? &pcp_parser->config : NULL;
 }
 
-const char* pcp_get_prefix(void) {
-    return GET_CHAR(get_config(), "prefix_");
+const char* vendor_prefix(void) {
+    const char* prefix = GET_CHAR(get_config(), "prefix_");
+    return prefix == NULL ? "" : prefix;
 }
 
 static void read_handler(int fd, void* data) {

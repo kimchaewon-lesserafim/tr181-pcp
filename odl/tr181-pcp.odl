@@ -41,5 +41,4 @@ include "${name}_definition.odl";
 
 %populate {
     on event regexp("app:start") call app_start;
-    //on event "*" call print_event;
 }

@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (c) 2022 SoftAtHome
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2022 SoftAtHome
 **
 ** Redistribution and use in source and binary forms, with or
 ** without modification, are permitted provided that the following
@@ -114,10 +116,6 @@ void _debug_changed(const char* const sig_name,
 void _enable_changed(const char* const sig_name,
                      const amxc_var_t* const data,
                      void* const priv);
-
-void _print_event(const char* const sig_name,
-                  const amxc_var_t* const data,
-                  void* const priv);
 
 // actions
 amxd_status_t _client_destroy(amxd_object_t* object,

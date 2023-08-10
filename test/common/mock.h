@@ -107,7 +107,7 @@ typedef struct {
 
 void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl);
 void pcp_unit_test_teardown(void);
-void handle_events(void);
+#define handle_events amxut_bus_handle_events
 amxd_dm_t* unit_tests_dm(void);
 
 void change_netdevname(const char* tr181_interface, const char* netdevname);
