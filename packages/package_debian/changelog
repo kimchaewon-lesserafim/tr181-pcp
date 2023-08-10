@@ -1,3 +1,9 @@
+tr181-pcp (0.6.4) unstable; urgency=medium
+
+  * Device.PCP.Enable StackDisabled
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 10 Aug 2023 17:50:48 +0000
+
 tr181-pcp (0.6.3) unstable; urgency=medium
 
   * use libamxut + split source file

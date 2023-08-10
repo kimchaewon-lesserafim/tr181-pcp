@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.4 - 2023-08-10(17:50:48 +0000)
+
+### Fixes
+
+- Device.PCP.Enable StackDisabled
+
 ## Release v0.6.3 - 2023-08-10(08:41:57 +0000)
 
 ### Changes
