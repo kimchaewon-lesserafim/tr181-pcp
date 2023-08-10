@@ -206,10 +206,10 @@
 }
 
 %populate {
-    on event regexp("dm:instance-added") call inboundmapping_added
+    on event "dm:instance-added" call inboundmapping_added
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.$"';
 
-    on event regexp("dm:object-changed") call inboundmapping_changed
+    on event "dm:object-changed" call inboundmapping_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.$" &&
                 (contains("parameters.Enable") ||
                  contains("parameters.Lifetime") ||
@@ -220,9 +220,9 @@
                  contains("parameters.ProtocolNumber") ||
                  contains("parameters.ThirdPartyAddress"))';
 
-    on event regexp("dm:instance-added") call filter_added
+    on event "dm:instance-added" call filter_added
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.Filter\.$"';
 
-    on event regexp("dm:object-changed") call filter_changed
+    on event "dm:object-changed" call filter_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.Filter\.[0-9]+\.$"';
 }

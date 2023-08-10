@@ -1,0 +1,344 @@
+/****************************************************************************
+**
+** SPDX-License-Identifier: BSD-2-Clause-Patent
+**
+** SPDX-FileCopyrightText: Copyright (c) 2022 SoftAtHome
+**
+** Redistribution and use in source and binary forms, with or
+** without modification, are permitted provided that the following
+** conditions are met:
+**
+** 1. Redistributions of source code must retain the above copyright
+** notice, this list of conditions and the following disclaimer.
+**
+** 2. Redistributions in binary form must reproduce the above
+** copyright notice, this list of conditions and the following
+** disclaimer in the documentation and/or other materials provided
+** with the distribution.
+**
+** Subject to the terms and conditions of this license, each
+** copyright holder and contributor hereby grants to those receiving
+** rights under this license a perpetual, worldwide, non-exclusive,
+** no-charge, royalty-free, irrevocable (except for failure to
+** satisfy the conditions of this license) patent license to make,
+** have made, use, offer to sell, sell, import, and otherwise
+** transfer this software, where such license applies only to those
+** patent claims, already acquired or hereafter acquired, licensable
+** by such copyright holder or contributor that are necessarily
+** infringed by:
+**
+** (a) their Contribution(s) (the licensed copyrights of copyright
+** holders and non-copyrightable additions of contributors, in
+** source or binary form) alone; or
+**
+** (b) combination of their Contribution(s) with the work of
+** authorship to which such Contribution(s) was added by such
+** copyright holder or contributor, if, at the time the Contribution
+** is added, such addition causes such combination to be necessarily
+** infringed. The patent license shall not apply to any other
+** combinations which include the Contribution.
+**
+** Except as expressly stated above, no rights or licenses from any
+** copyright holder or contributor is granted under this license,
+** whether expressly, by implication, estoppel or otherwise.
+**
+** DISCLAIMER
+**
+** THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+** CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+** INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+** MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+** DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR
+** CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+** SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+** LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
+** USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
+** AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+** LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+** ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+** POSSIBILITY OF SUCH DAMAGE.
+**
+****************************************************************************/
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+
+#include "pcp.h"
+#include "dm_pcp.h"
+#include <amxd/amxd_transaction.h>
+#include <amxm/amxm.h>
+#include <netmodel/common_api.h>
+
+#define ME "pcp"
+
+static int append_filter(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
+    amxc_var_t* var = (amxc_var_t*) priv;
+    amxc_var_t* subvar = NULL;
+    const char* ipaddress = object_da_string(instance, "RemoteHostIPAddress");
+    uint32_t prefix = amxd_object_get_value(uint32_t, instance, "PrefixLength", NULL);
+    uint32_t port = amxd_object_get_value(uint32_t, instance, "RemotePort", NULL);
+
+    subvar = amxc_var_add(amxc_htable_t, var, NULL);
+    amxc_var_add_key(cstring_t, subvar, "ipaddress", ipaddress);
+    amxc_var_add_key(uint32_t, subvar, "port", port);
+    amxc_var_add_key(int32_t, subvar, "prefix", prefix);
+
+    return 0;
+}
+
+int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
+    amxc_var_t* var = (amxc_var_t*) priv;
+    amxc_var_t* subvar = NULL;
+    amxc_var_t* subsubvar = NULL;
+    uint32_t lifetime = amxd_object_get_value(uint32_t, instance, "Lifetime", NULL);
+    uint32_t port = amxd_object_get_value(uint32_t, instance, "InternalPort", NULL);
+    int32_t protocol = amxd_object_get_value(int32_t, instance, "ProtocolNumber", NULL);
+    const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
+
+    subvar = amxc_var_add(amxc_htable_t, var, NULL);
+    amxc_var_add_key(cstring_t, subvar, "id", name(instance));
+    amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
+    amxc_var_add_key(uint32_t, subvar, "port", port);
+    amxc_var_add_key(int32_t, subvar, "protocol", protocol);
+    if(!string_empty(thirdparty_address)) {
+        amxc_var_add_key(cstring_t, subvar, "thirdparty_address", thirdparty_address);
+    }
+
+    subsubvar = amxc_var_add_key(amxc_llist_t, subvar, "filter", NULL);
+    amxd_object_for_all(instance, "Filter.*", append_filter, subsubvar);
+
+    return 0;
+}
+
+int disable_map(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
+    inmap_t* map = (inmap_t*) obj->priv;
+    when_null(map, exit);
+    if(map->firewall_opened) {
+        close_firewall(name(obj));
+        map->firewall_opened = false;
+    }
+exit:
+    set_status(obj, DISABLED);
+    return 0;
+}
+
+static void add_inboundmapping(amxd_object_t* obj) {
+    amxd_object_t* server_obj = get_server_by_mapping(obj);
+    amxc_var_t args;
+    amxc_var_t ret;
+    amxc_var_t* var = NULL;
+    int rv = -1;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+
+    when_false(server_is_ready(amxd_object_findf(obj, ".^.^")), exit);
+
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+
+    var = amxc_var_add_key(amxc_htable_t, &args, "server", NULL);
+    amxc_var_add_key(cstring_t, var, "id", name(server_obj));
+    var = amxc_var_add_key(amxc_llist_t, &args, "map", NULL);
+    append_map(NULL, obj, var);
+
+    rv = amxm_execute_function("pcp", "pcp", "map-add", &args, &ret);
+    when_false_trace(rv == 0, exit, ERROR, "Failed to add inbound mapping");
+
+exit:
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+    return;
+}
+
+static void remove_inboundmapping(amxd_object_t* obj) {
+    amxd_object_t* server_obj = get_server_by_mapping(obj);
+    amxc_var_t args;
+    amxc_var_t ret;
+    amxc_var_t* var = NULL;
+    amxc_var_t* subvar = NULL;
+    inmap_t* map = (inmap_t*) obj->priv;
+    const char* mid = name(obj);
+    int rv = -1;
+
+    amxc_var_init(&args);
+    amxc_var_init(&ret);
+
+    when_false(server_is_ready(amxd_object_findf(obj, ".^.^")), exit);
+
+    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
+
+    var = amxc_var_add_key(amxc_htable_t, &args, "server", NULL);
+    amxc_var_add_key(cstring_t, var, "id", name(server_obj));
+    var = amxc_var_add_key(amxc_llist_t, &args, "map", NULL);
+    subvar = amxc_var_add(amxc_htable_t, var, NULL);
+    amxc_var_add_key(cstring_t, subvar, "id", mid);
+
+    rv = amxm_execute_function("pcp", "pcp", "map-remove", &args, &ret);
+    when_false_trace(rv == 0, exit, ERROR, "Failed to remove inbound mapping");
+
+    if((map != NULL) && map->firewall_opened) {
+        close_firewall(mid);
+        map->firewall_opened = false;
+    }
+
+exit:
+    amxc_var_clean(&args);
+    amxc_var_clean(&ret);
+}
+
+inmap_t* new_inboundmapping(amxd_object_t* obj) {
+    inmap_t* map = calloc(1, sizeof(inmap_t));
+    when_null(map, exit);
+    free(obj->priv);
+    obj->priv = map;
+exit:
+    return map;
+}
+
+void _inboundmapping_added(UNUSED const char* const sig_name,
+                           const amxc_var_t* const data,
+                           UNUSED void* const priv) {
+    amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
+    amxd_object_t* obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
+
+    new_inboundmapping(obj);
+    add_inboundmapping(obj);
+}
+
+void _inboundmapping_changed(UNUSED const char* const sig_name,
+                             const amxc_var_t* const data,
+                             UNUSED void* const priv) {
+    amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
+    amxc_var_t* enable_var = GETP_ARG(data, "parameters.Enable.to");
+    bool is_disabling = (enable_var != NULL) && !GET_BOOL(enable_var, NULL);
+
+    if(is_disabling) {
+        remove_inboundmapping(obj);
+    } else {
+        add_inboundmapping(obj);
+    }
+}
+
+void _filter_added(UNUSED const char* const sig_name,
+                   const amxc_var_t* const data,
+                   UNUSED void* const priv) {
+    amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
+    amxd_object_t* map_obj = amxd_object_findf(templ, ".^");
+
+    add_inboundmapping(map_obj);
+}
+
+void _filter_changed(UNUSED const char* const sig_name,
+                     const amxc_var_t* const data,
+                     UNUSED void* const priv) {
+    amxd_object_t* filter_obj = amxd_dm_signal_get_object(get_dm(), data);
+    amxd_object_t* map_obj = get_mapping_by_filter(filter_obj);
+
+    add_inboundmapping(map_obj);
+}
+
+amxd_status_t _inboundmapping_destroy(amxd_object_t* obj,
+                                      UNUSED amxd_param_t* param,
+                                      amxd_action_t reason,
+                                      UNUSED const amxc_var_t* const args,
+                                      UNUSED amxc_var_t* const retval,
+                                      UNUSED void* priv) {
+    amxd_status_t status = amxd_status_unknown_error;
+
+    when_true_status(reason != action_object_destroy,
+                     exit,
+                     status = amxd_status_function_not_implemented);
+
+    when_true_status(amxd_object_get_type(obj) == amxd_object_template,
+                     exit,
+                     status = amxd_status_ok);
+
+    if(amxd_object_get_value(bool, obj, "Enable", NULL)) {
+        remove_inboundmapping(obj);
+    }
+
+    FREE(obj->priv);
+
+    status = amxd_status_ok;
+exit:
+    return status;
+}
+
+static pcpstatus_t to_pcpstatus(const char* txt) {
+    pcpstatus_t pcpstatus = ERROR;
+
+    when_str_empty(txt, exit);
+
+    if(strcmp(txt, "Enabled") == 0) {
+        pcpstatus = SUCCESS;
+    }
+
+exit:
+    return pcpstatus;
+}
+
+int inboundmapping_state_changed(UNUSED const char* function_name,
+                                 amxc_var_t* args,
+                                 UNUSED amxc_var_t* ret) {
+    const char* cid = GET_CHAR(args, "client-id");
+    const char* sid = GET_CHAR(args, "server-id");
+    const char* mid = GET_CHAR(args, "map-id");
+    const char* external_ip = GET_CHAR(args, "external-ip");
+    uint32_t external_port = GET_UINT32(args, "external-port");
+    amxd_object_t* obj = NULL;
+    pcpstatus_t status = to_pcpstatus(GET_CHAR(args, "status"));
+    amxd_trans_t trans;
+    amxd_status_t rv = amxd_status_unknown_error;
+
+    amxd_trans_init(&trans);
+
+    when_str_empty_trace(cid, exit, ERROR, "Missing client id");
+    when_str_empty_trace(sid, exit, ERROR, "Missing server id");
+    when_str_empty_trace(mid, exit, ERROR, "Missing map id");
+
+    obj = amxd_dm_findf(get_dm(), "PCP.Client.[Alias=='%s'].Server.[Alias=='%s'].InboundMapping.[Alias=='%s']", cid, sid, mid);
+
+    when_null_trace(obj, exit, ERROR, "Object[PCP.Client.%s.Server.%s.InboundMapping.%s.] not found", cid, sid, mid);
+    when_null_trace(obj->priv, exit, ERROR, "Object[PCP.Client.%s.Server.%s.InboundMapping.%s.] has no private data", cid, sid, mid);
+
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_select_object(&trans, obj);
+    amxd_trans_set_value(cstring_t, &trans, "Status", pcpstatus_to_str(status));
+    if(status == SUCCESS) {
+        amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", external_ip);
+        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", external_port);
+    }
+    rv = amxd_trans_apply(&trans, get_dm());
+    when_false_trace(rv == amxd_status_ok, exit, ERROR, "Transaction failed");
+
+    if(status == SUCCESS) {
+        inmap_t* map = (inmap_t*) obj->priv;
+        if(!map->firewall_opened) {
+            amxd_object_t* server_obj = get_server_by_mapping(obj);
+            amxd_object_t* client_obj = get_client_by_server(server_obj);
+            const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
+            const char* interface = object_da_string(client_obj, "WANInterface");
+            uint32_t internal_port = amxd_object_get_value(uint32_t, obj, "InternalPort", NULL);
+            int protocol = amxd_object_get_value(uint32_t, obj, "ProtocolNumber", NULL);
+            bool retval = false;
+
+            retval = open_firewall(mid, internal_ip, internal_port, protocol, interface);
+            if(!retval) {
+                SAH_TRACEZ_ERROR(ME, "Failed to open firewall for InboundMapping[%s]", mid);
+            }
+            map->firewall_opened = true;
+        }
+    } else {
+        inmap_t* map = (inmap_t*) obj->priv;
+        if(map->firewall_opened) {
+            close_firewall(mid);
+            map->firewall_opened = false;
+        }
+    }
+
+exit:
+    amxd_trans_clean(&trans);
+    return 0;
+}

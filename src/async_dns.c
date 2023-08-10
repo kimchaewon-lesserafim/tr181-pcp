@@ -80,7 +80,6 @@ static void let_cares_handle_timeouts(UNUSED amxp_timer_t* timer, void* priv) {
 
 static void handle_addrinfo_result(void* arg, int status, UNUSED int timeouts, struct ares_addrinfo* result) {
     server_t* server = (server_t*) arg;
-    int rv = -1;
 
     SAH_TRACEZ_INFO(ME, "Server[%s] status: %s", name(server->object), ares_strerror(status));
 
@@ -89,7 +88,7 @@ static void handle_addrinfo_result(void* arg, int status, UNUSED int timeouts, s
     when_true((status == ARES_EDESTRUCTION) || (status == ARES_ECANCELLED), exit);
     if(status != ARES_SUCCESS) {
         SAH_TRACEZ_INFO(ME, "Server[%s] DNS lookup failed: %s", name(server->object), ares_strerror(status));
-        set_status(server->object, PCP_ERROR);
+        set_status(server->object, ERROR);
         goto exit;
     }
 
@@ -129,10 +128,7 @@ static void handle_addrinfo_result(void* arg, int status, UNUSED int timeouts, s
         amxc_var_add_key(int32_t, var, "family", family);
     }
 
-    rv = update_data_model_with_addrinfo(server);
-    when_false(rv > 0, exit);
-
-    enable_server(NULL, server->object, NULL);
+    nslookup_cb(server);
 
 exit:
     ares_freeaddrinfo(result);
@@ -229,7 +225,7 @@ out:
     return;
 }
 
-void pcp_getaddrinfo(server_t* server, const char* domain_name) {
+void nslookup(server_t* server, const char* domain_name) {
     when_str_empty(domain_name, exit);
 
     free(server->domain_name);
@@ -270,7 +266,7 @@ exit:
     return;
 }
 
-void pcp_cancel_getaddrinfo(server_t* server) {
+void nslookup_cancel(server_t* server) {
     when_null(server, exit);
 
     cancel_getaddrinfo(server);
@@ -287,8 +283,4 @@ void pcp_cancel_getaddrinfo(server_t* server) {
 
 exit:
     return;
-}
-
-bool pcp_is_waiting_for_getaddrinfo(server_t* server) {
-    return (server->async_dns.channel != NULL);
 }

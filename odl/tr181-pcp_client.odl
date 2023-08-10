@@ -31,7 +31,7 @@
 
             /**
              * The status of the PCP Client.
-             * Enumeration of: Disabled, Enabled, Error.
+             * Enumeration of: Disabled, Enabled, StackDisabled, Error.
              * @version 1.0
              */
             %read-only string Status = "Disabled";
@@ -138,9 +138,9 @@
 include "tr181-pcp_server.odl";
 
 %populate {
-    on event regexp("dm:instance-added") call client_added
+    on event "dm:instance-added" call client_added
         filter 'path matches "PCP\.Client\.$"';
 
-    on event regexp("dm:object-changed") call client_changed
+    on event "dm:object-changed" call client_enable_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.$" && contains("parameters.Enable")';
 }

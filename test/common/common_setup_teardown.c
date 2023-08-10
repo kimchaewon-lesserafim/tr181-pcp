@@ -107,6 +107,11 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
         "}"
         "include \"tr181-pcp_definition.odl\";"
         "%define {"
+        "}"
+        "%populate {"
+        "    object PCP {"
+        "        parameter '${prefix_}Enable' = true;"
+        "    }"
         "}";
 
     if(odl == NULL) {
@@ -125,10 +130,10 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
     amxo_resolver_ftab_add(g_parser, "app_start", AMXO_FUNC(_app_start));
     amxo_resolver_ftab_add(g_parser, "debug_changed", AMXO_FUNC(_debug_changed));
     amxo_resolver_ftab_add(g_parser, "client_added", AMXO_FUNC(_client_added));
-    amxo_resolver_ftab_add(g_parser, "client_changed", AMXO_FUNC(_client_changed));
+    amxo_resolver_ftab_add(g_parser, "client_enable_changed", AMXO_FUNC(_client_enable_changed));
     amxo_resolver_ftab_add(g_parser, "client_destroy", AMXO_FUNC(_client_destroy));
     amxo_resolver_ftab_add(g_parser, "server_added", AMXO_FUNC(_server_added));
-    amxo_resolver_ftab_add(g_parser, "server_changed", AMXO_FUNC(_server_changed));
+    amxo_resolver_ftab_add(g_parser, "server_enable_changed", AMXO_FUNC(_server_enable_changed));
     amxo_resolver_ftab_add(g_parser, "server_nameoraddress_changed", AMXO_FUNC(_server_nameoraddress_changed));
     amxo_resolver_ftab_add(g_parser, "server_destroy", AMXO_FUNC(_server_destroy));
     amxo_resolver_ftab_add(g_parser, "inboundmapping_added", AMXO_FUNC(_inboundmapping_added));

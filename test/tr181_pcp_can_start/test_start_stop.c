@@ -535,16 +535,6 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxc_string_init(&pcp_enable, 0);
     amxc_string_setf(&pcp_enable, "%sEnable", prefix);
 
-    print_message("change parameter 'PCP.Client.client-1.Enable' to false\n");
-    amxd_trans_init(&trans);
-    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.");
-    amxd_trans_set_value(bool, &trans, "Enable", false);
-    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
-    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
-
-    handle_events();
-    amxd_trans_clean(&trans);
-
     print_message("add second PCP client instance\n");
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client");
@@ -555,11 +545,36 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     handle_events();
     amxd_trans_clean(&trans);
 
-    print_message("status of 'PCP.Client.client-1.' should be disabled\n");
+    print_message("status of 'PCP.Client.client-1.' should be enabled\n");
     client = amxd_dm_findf(dm, "PCP.Client.client-1.");
     assert_non_null(client);
     status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Enabled");
+    free(status);
+
+    print_message("status of 'PCP.Client.client-2.' should be disabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-2.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
     assert_string_equal(status, "Disabled");
+    free(status);
+
+    print_message("disable PCP\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.");
+    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+    amxd_trans_set_value(bool, &trans, amxc_string_get(&pcp_enable, 0), false);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
+
+    handle_events();
+    amxd_trans_clean(&trans);
+
+    print_message("status of 'PCP.Client.client-1.' should be StackDisabled\n");
+    client = amxd_dm_findf(dm, "PCP.Client.client-1.");
+    assert_non_null(client);
+    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "StackDisabled");
     free(status);
 
     print_message("status of 'PCP.Client.client-2.' should be disabled\n");
@@ -587,36 +602,19 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     assert_string_equal(status, "Enabled");
     free(status);
 
-    print_message("status of 'PCP.Client.client-2.' should be enabled\n");
-    client = amxd_dm_findf(dm, "PCP.Client.client-2.");
-    assert_non_null(client);
-    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
-    assert_string_equal(status, "Enabled");
-    free(status);
-
-    print_message("disable PCP\n");
-    amxd_trans_init(&trans);
-    amxd_trans_select_pathf(&trans, "PCP.");
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_set_value(bool, &trans, amxc_string_get(&pcp_enable, 0), false);
-    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
-    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
-
-    handle_events();
-    amxd_trans_clean(&trans);
-
-    print_message("status of 'PCP.Client.client-1.' should be disabled\n");
-    client = amxd_dm_findf(dm, "PCP.Client.client-1.");
-    assert_non_null(client);
-    status = amxd_object_get_value(cstring_t, client, "Status", NULL);
-    assert_string_equal(status, "Disabled");
-    free(status);
-
     print_message("status of 'PCP.Client.client-2.' should be disabled\n");
     client = amxd_dm_findf(dm, "PCP.Client.client-2.");
     assert_non_null(client);
     status = amxd_object_get_value(cstring_t, client, "Status", NULL);
     assert_string_equal(status, "Disabled");
+
+    print_message("remove client-2\n");
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.");
+    amxd_trans_del_inst(&trans, 0, "client-2");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+    amxd_trans_clean(&trans);
 
     free(status);
     amxc_var_delete(&s1);

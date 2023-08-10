@@ -71,15 +71,18 @@
 
 #define ME "pcp"
 
-const char* pcpstatus_to_str(enum pcp_status pcpstatus) {
+const char* pcpstatus_to_str(pcpstatus_t pcpstatus) {
     const char* status = NULL;
 
     switch(pcpstatus) {
-    case PCP_SUCCESS:
+    case SUCCESS:
         status = "Enabled";
         break;
-    case PCP_DISABLED:
+    case DISABLED:
         status = "Disabled";
+        break;
+    case STACKDISABLED:
+        status = "StackDisabled";
         break;
     default:
         status = "Error";
@@ -88,8 +91,10 @@ const char* pcpstatus_to_str(enum pcp_status pcpstatus) {
     return status;
 }
 
-void set_status(amxd_object_t* obj, enum pcp_status status) {
+void set_status(amxd_object_t* obj, pcpstatus_t status) {
     amxd_trans_t trans;
+
+    when_true(status == LAST, exit);
 
     amxd_trans_init(&trans);
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
@@ -97,15 +102,42 @@ void set_status(amxd_object_t* obj, enum pcp_status status) {
     amxd_trans_set_value(cstring_t, &trans, "Status", pcpstatus_to_str(status));
     amxd_trans_apply(&trans, get_dm());
     amxd_trans_clean(&trans);
+exit:
+    return;
+}
+
+static void init_maps(amxd_object_t* server_obj) {
+    amxd_object_t* map_templ = amxd_object_findf(server_obj, "InboundMapping.");
+    amxd_object_for_each(instance, it, map_templ) {
+        amxd_object_t* map_obj = amxc_container_of(it, amxd_object_t, it);
+        if(map_obj->priv == NULL) {
+            new_inboundmapping(map_obj);
+        }
+    }
+}
+
+static void init_servers(amxd_object_t* client_obj) {
+    amxd_object_t* server_templ = amxd_object_findf(client_obj, "Server.");
+    amxd_object_for_each(instance, it, server_templ) {
+        amxd_object_t* server_obj = amxc_container_of(it, amxd_object_t, it);
+        init_maps(server_obj);
+        if(server_obj->priv == NULL) {
+            new_server(server_obj);
+        }
+    }
 }
 
 void _app_start(UNUSED const char* const sig_name,
                 UNUSED const amxc_var_t* const data,
                 UNUSED void* const priv) {
-    amxd_object_t* obj = amxd_dm_findf(get_dm(), "PCP.Client");
-
-    amxd_object_for_all(obj, "*.Server.*", new_server, NULL);
-    amxd_object_for_all(obj, "*", new_client, NULL);
+    amxd_object_t* client_templ = amxd_dm_findf(get_dm(), "PCP.Client.");
+    amxd_object_for_each(instance, it, client_templ) {
+        amxd_object_t* client_obj = amxc_container_of(it, amxd_object_t, it);
+        init_servers(client_obj);
+        if(client_obj->priv == NULL) {
+            new_client(client_obj);
+        }
+    }
 }
 
 void _debug_changed(UNUSED const char* const sig_name,
@@ -132,13 +164,18 @@ void _enable_changed(UNUSED const char* const sig_name,
                      const amxc_var_t* const data,
                      UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
-    bool enable = false;
+    all_clients_enable_changed(obj, GETP_BOOL(data, "parameters.0.to"));
+}
+
+bool stack_is_enabled(void) {
+    amxd_object_t* obj = amxd_object_findf(amxd_dm_get_root(get_dm()), "PCP.");
     amxc_string_t param;
+    bool enable = false;
 
     amxc_string_init(&param, 0);
     amxc_string_setf(&param, "%sEnable", vendor_prefix());
     enable = amxd_object_get_value(bool, obj, amxc_string_get(&param, 0), NULL);
     amxc_string_clean(&param);
 
-    all_clients_set_enable(obj, enable);
+    return enable;
 }

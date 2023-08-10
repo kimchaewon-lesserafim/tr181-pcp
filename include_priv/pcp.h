@@ -95,30 +95,33 @@ extern "C"
         } \
 } while(0);
 
-#define DEACTIVATE_DEFAULT 0
-#define DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY 1
-#define DEACTIVATE_DONT_UPDATE_STATUS 2
-
 #define GET_OBJECT_PP(X) amxd_object_findf(X, ".^.^");
 #define get_client_by_server GET_OBJECT_PP
 #define get_server_by_mapping GET_OBJECT_PP
 #define get_mapping_by_filter GET_OBJECT_PP
 
-enum pcp_status {
-    PCP_DISABLED=0,
-    PCP_SUCCESS,
-    PCP_ERROR
-};
+typedef enum {
+    DISABLED = 0,
+    STACKDISABLED,
+    SUCCESS,
+    ERROR,
+    LAST
+} pcpstatus_t;
+
+typedef enum {
+    UNKNOWN = 0,
+    DHCPV6,
+    STATIC,
+} origin_t;
 
 typedef struct {
-    enum pcp_status status;
-    bool enable;
     char* netdevname;                   // netdev name
-    char* dhcpv6_option_aftr;           // dhcpv6 option aftr
+    char* nameoraddress;                // dhcpv6 option aftr
+    bool ready;                         // reached a state that it can enable servers
     netmodel_query_t* netdevname_query; // retrieve netdev name
     netmodel_query_t* isup_query;       // retrieve interface is up
     netmodel_query_t* dhcpv6_query;     // retrieve dhcpv6 option aftr
-    amxd_object_t* client_object;
+    amxd_object_t* object;
 } client_t;
 
 typedef struct {
@@ -134,6 +137,7 @@ typedef struct {
         amxc_var_t* interval;
         int optmask;
     } async_dns;
+    origin_t origin;
     amxd_object_t* object;
     char* domain_name;
     bool added;
@@ -154,18 +158,13 @@ static inline const char* object_da_string(amxd_object_t* object, const char* na
 amxd_dm_t* get_dm(void);
 amxo_parser_t* get_parser(void);
 const char* vendor_prefix(void);
-const char* pcpstatus_to_str(enum pcp_status pcpstatus);
-int disable_server(amxd_object_t* templ, amxd_object_t* instance, void* priv);
-void add_inboundmapping(amxd_object_t* obj);
-void remove_inboundmapping(amxd_object_t* obj, bool enable);
-void deactivate_client(client_t* pcp_cfg, int flags);
-int update_data_model_with_addrinfo(server_t* server);
-int enable_server(amxd_object_t* templ, amxd_object_t* server_obj, void* priv);
-void set_status(amxd_object_t* obj, enum pcp_status status);
+const char* pcpstatus_to_str(pcpstatus_t pcpstatus);
+void set_status(amxd_object_t* obj, pcpstatus_t status);
+bool stack_is_enabled(void);
 
-void pcp_getaddrinfo(server_t* server, const char* nameoraddress);
-void pcp_cancel_getaddrinfo(server_t* server);
-bool pcp_is_waiting_for_getaddrinfo(server_t* server);
+void nslookup(server_t* server, const char* nameoraddress);
+void nslookup_cb(server_t* server);
+void nslookup_cancel(server_t* server);
 
 bool open_firewall(
     const char* id,
@@ -176,13 +175,21 @@ bool open_firewall(
     );
 bool close_firewall(const char* id);
 
-void all_clients_set_enable(amxd_object_t* obj, bool enable);
-int new_client(amxd_object_t* templ, amxd_object_t* obj, void* priv);
-const char* aftr_name(client_t* pcp_cfg);
-bool client_is_ready(client_t* pcp_cfg);
+client_t* new_client(amxd_object_t* obj);
+void all_clients_enable_changed(amxd_object_t* obj, bool enable);
+const char* client_get_nameoraddress(amxd_object_t* obj);
+bool client_is_ready(amxd_object_t* obj);
 
-int new_server(amxd_object_t* templ, amxd_object_t* obj, void* priv);
+server_t* new_server(amxd_object_t* obj);
 void all_servers_set_nameoraddress(amxd_object_t* obj, const char* nameoraddress);
+int disable_server(amxd_object_t* templ, amxd_object_t* obj, void* priv);
+int enable_server(amxd_object_t* templ, amxd_object_t* obj, void* priv);
+bool server_is_ready(amxd_object_t* obj);
+
+inmap_t* new_inboundmapping(amxd_object_t* obj);
+int disable_map(amxd_object_t* templ, amxd_object_t* obj, void* priv);
+int append_map(amxd_object_t* templ, amxd_object_t* instance, void* priv);
+int inboundmapping_state_changed(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
 
 #ifdef __cplusplus
 }

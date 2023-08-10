@@ -71,78 +71,64 @@
 
 #define ME "pcp"
 #define DHCPV6_OPTION_AFTR 64
-#define waninterface_of(CLIENT) object_da_string(CLIENT->client_object, "WANInterface");
+#define wan_interface(CLIENT) object_da_string(CLIENT->object, "WANInterface");
 
-bool client_is_ready(client_t* pcp_cfg) {
-    return pcp_cfg == NULL ? false : pcp_cfg->enable && (pcp_cfg->status == PCP_SUCCESS);
+bool client_is_ready(amxd_object_t* obj) {
+    client_t* pcp_cfg = (client_t*) obj->priv;
+    return pcp_cfg == NULL ? false : pcp_cfg->ready;
 }
 
-const char* aftr_name(client_t* pcp_cfg) {
-    return pcp_cfg->dhcpv6_option_aftr;
+const char* client_get_nameoraddress(amxd_object_t* obj) {
+    client_t* pcp_cfg = (client_t*) obj->priv;
+    return pcp_cfg == NULL ? NULL : pcp_cfg->nameoraddress;
 }
 
-static int cancel_getaddrinfo_obj_cb(UNUSED amxd_object_t* templ, amxd_object_t* instance, UNUSED void* priv) {
-    server_t* server = (server_t*) instance->priv;
-    when_null_trace(server, exit, ERROR, "Server private data is NULL");
-    if(pcp_is_waiting_for_getaddrinfo(server)) {
-        pcp_cancel_getaddrinfo(server);
-    }
-exit:
-    return 0;
-}
-
-static void dhcpv6_option_aftr_query_cb(UNUSED const char* sig_name, const amxc_var_t* result, void* priv) {
+static void dhcpv6_query_cb(UNUSED const char* sig_name, const amxc_var_t* result, void* priv) {
     client_t* pcp_cfg = (client_t*) priv;
     const char* aftr_name = GET_CHAR(result, NULL);
 
     when_null_trace(pcp_cfg, exit, ERROR, "Userdata is empty");
 
-    SAH_TRACEZ_INFO(ME, "DHCPv6 option AFTR_NAME changed from[%s] to[%s]", pcp_cfg->dhcpv6_option_aftr, aftr_name);
+    SAH_TRACEZ_INFO(ME, "DHCPv6 option AFTR_NAME changed from[%s] to[%s]", pcp_cfg->nameoraddress, aftr_name);
 
-    FREE(pcp_cfg->dhcpv6_option_aftr);
+    FREE(pcp_cfg->nameoraddress);
 
     if(string_empty(aftr_name)) {
-        all_servers_set_nameoraddress(pcp_cfg->client_object, "");
+        all_servers_set_nameoraddress(pcp_cfg->object, "");
     } else {
-        pcp_cfg->dhcpv6_option_aftr = strdup(aftr_name);
-        all_servers_set_nameoraddress(pcp_cfg->client_object, aftr_name);
+        pcp_cfg->nameoraddress = strdup(aftr_name);
+        all_servers_set_nameoraddress(pcp_cfg->object, aftr_name);
     }
 
 exit:
     return;
 }
 
-static netmodel_query_t* open_query(client_t* pcp_cfg) {
-    netmodel_query_t* query = NULL;
-    const char* interface = waninterface_of(pcp_cfg);
-
-    when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
-
-    query = netmodel_openQuery_getDHCPOption(interface, "PCP", "req6", DHCPV6_OPTION_AFTR, netmodel_traverse_down, dhcpv6_option_aftr_query_cb, pcp_cfg);
-
-exit:
-    return query;
-}
-
-static void enable_all(client_t* pcp_cfg) {
+static void enable_1_client(client_t* pcp_cfg) {
     SAH_TRACEZ_INFO(ME, "Enable server entries");
 
     if(pcp_cfg->dhcpv6_query == NULL) {
-        pcp_cfg->dhcpv6_query = open_query(pcp_cfg);
+        const char* interface = wan_interface(pcp_cfg);
+        when_str_empty_trace(interface, skip_dhcpv6, WARNING, "Interface is empty");
+
+        pcp_cfg->dhcpv6_query = netmodel_openQuery_getDHCPOption(interface, "PCP", "req6", DHCPV6_OPTION_AFTR, netmodel_traverse_down, dhcpv6_query_cb, pcp_cfg);
         if(pcp_cfg->dhcpv6_query == NULL) {
             SAH_TRACEZ_ERROR(ME, "Failed to open dhcpv6 option query");
         }
     }
 
-    amxd_object_for_all(pcp_cfg->client_object, "Server.[Enable==true && Status=='Disabled'].", enable_server, NULL);
-
-    set_status(pcp_cfg->client_object, PCP_SUCCESS);
+skip_dhcpv6:
+    amxd_object_for_all(pcp_cfg->object, "Server.[Enable==true && Origin=='Static'].", enable_server, NULL);
+    pcp_cfg->ready = true;
+    set_status(pcp_cfg->object, SUCCESS);
 }
 
-static void disable_all(client_t* pcp_cfg) {
-    SAH_TRACEZ_INFO(ME, "Disable server entries");
+static void disable_1_client(client_t* pcp_cfg) {
+    pcp_cfg->ready = false;
 
-    amxd_object_for_all(pcp_cfg->client_object, "Server.[Enable==true].", disable_server, pcp_cfg);
+    amxd_object_for_all(pcp_cfg->object, "Server.[Enable==true].", disable_server, NULL);
+    CLOSE_QUERY(pcp_cfg->dhcpv6_query);
+    FREE(pcp_cfg->nameoraddress);
 }
 
 static void is_up_query_cb(UNUSED const char* sig_name,
@@ -151,35 +137,19 @@ static void is_up_query_cb(UNUSED const char* sig_name,
     client_t* pcp_cfg = (client_t*) priv;
     bool isup = GET_BOOL(data, NULL);
 
-    when_null_trace(pcp_cfg, exit, ERROR, "Userdata is empty");
+    SAH_TRACEZ_INFO(ME, "IsUp changed to %d", isup);
 
-    if(pcp_cfg->status == PCP_SUCCESS) {
-        if(!isup) {
-            SAH_TRACEZ_INFO(ME, "PCP will be disable due to Interface changes");
-            pcp_cfg->status = PCP_DISABLED;
-            amxd_object_for_all(pcp_cfg->client_object, "Server.[Origin=='DHCPv6'].", cancel_getaddrinfo_obj_cb, NULL);
-            CLOSE_QUERY(pcp_cfg->dhcpv6_query);
-        } else {
-            SAH_TRACEZ_INFO(ME, "PCP already enabled.");
-        }
+    if(isup) {
+        enable_1_client(pcp_cfg);
     } else {
-        if(isup) {
-            SAH_TRACEZ_INFO(ME, "PCP will be enabled");
-            pcp_cfg->status = PCP_SUCCESS;
-            if(pcp_cfg->enable) {
-                enable_all(pcp_cfg);
-            } else {
-                SAH_TRACEZ_WARNING(ME, "PCP is configured but not enabled.");
-            }
-        }
+        disable_1_client(pcp_cfg);
+        set_status(pcp_cfg->object, ERROR);
     }
-
-exit:
-    return;
 }
 
-static bool activate_client(client_t* pcp_cfg) {
-    const char* interface = waninterface_of(pcp_cfg);
+static bool enable_2_client(client_t* pcp_cfg) {
+    const char* interface = wan_interface(pcp_cfg);
+    bool rv = false;
 
     when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
 
@@ -188,26 +158,34 @@ static bool activate_client(client_t* pcp_cfg) {
     pcp_cfg->isup_query = netmodel_openQuery_isUp(interface, "PCP", "ipv6-up", netmodel_traverse_down, is_up_query_cb, (void*) pcp_cfg);
     when_null_trace(pcp_cfg->isup_query, exit, ERROR, "Failed to open isUp query");
 
+    rv = true;
+
 exit:
-    return true;
+    if(!rv) {
+        set_status(pcp_cfg->object, ERROR);
+    }
+    return rv;
 }
 
-void deactivate_client(client_t* pcp_cfg, int flags) {
-    pcp_cfg->status = PCP_DISABLED;
+static void disable_2_client(client_t* pcp_cfg, bool update_status) {
 
-    if(!(flags & DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY)) {
-        CLOSE_QUERY(pcp_cfg->netdevname_query);
-    }
+    disable_1_client(pcp_cfg);
+
     CLOSE_QUERY(pcp_cfg->isup_query);
-    CLOSE_QUERY(pcp_cfg->dhcpv6_query);
-
-    all_servers_set_nameoraddress(pcp_cfg->client_object, "");
-
     FREE(pcp_cfg->netdevname);
-    FREE(pcp_cfg->dhcpv6_option_aftr);
 
-    if(!(flags & DEACTIVATE_DONT_UPDATE_STATUS)) {
-        set_status(pcp_cfg->client_object, PCP_DISABLED);
+    if(update_status) {
+        set_status(pcp_cfg->object, ERROR);
+    }
+}
+
+static void disable_client(client_t* pcp_cfg, bool update_status) {
+    when_null(pcp_cfg, exit);
+    disable_2_client(pcp_cfg, false);
+    CLOSE_QUERY(pcp_cfg->netdevname_query);
+exit:
+    if(update_status) {
+        set_status(pcp_cfg->object, DISABLED);
     }
 }
 
@@ -217,66 +195,63 @@ static void netdevname_query_cb(UNUSED const char* sig_name,
     client_t* pcp_cfg = (client_t*) priv;
     const char* netdevname = GET_CHAR(data, NULL);
 
-    when_null_trace(pcp_cfg, exit, ERROR, "Userdata is empty");
+    SAH_TRACEZ_INFO(ME, "NetDevName changed from '%s' to '%s'", pcp_cfg->netdevname, netdevname);
 
-    if(string_empty(netdevname)) {
-        SAH_TRACEZ_NOTICE(ME, "NetDevName is empty, stop PCP.");
-        deactivate_client(pcp_cfg, DEACTIVATE_DONT_CLOSE_NETDEVNAME_QUERY);
-        goto exit;
+    if(!string_empty(pcp_cfg->netdevname)) {
+        disable_2_client(pcp_cfg, string_empty(netdevname));
     }
 
-    if((pcp_cfg->netdevname == NULL) || (strcmp(netdevname, pcp_cfg->netdevname) != 0)) {
-        FREE(pcp_cfg->netdevname);
-        pcp_cfg->netdevname = strdup(netdevname);
-        SAH_TRACEZ_NOTICE(ME, "New interface[%s], start PCP.", netdevname);
-        activate_client(pcp_cfg);
-    } else {
-        SAH_TRACEZ_INFO(ME, "Interface[%s] not changed, do nothing.", netdevname);
-    }
+    when_str_empty(netdevname, exit);
+
+    pcp_cfg->netdevname = strdup(netdevname);
+    enable_2_client(pcp_cfg);
 
 exit:
     return;
 }
 
-static bool get_netdevname(client_t* pcp_cfg) {
-    const char* interface = waninterface_of(pcp_cfg);
+static bool enable_client(client_t* pcp_cfg) {
+    pcpstatus_t status = ERROR;
+    const char* interface = NULL;
+    bool enable = false;
+    bool rv = false;
 
-    if(string_empty(interface)) {
-        SAH_TRACEZ_NOTICE(ME, "Interface is empty");
-        deactivate_client(pcp_cfg, DEACTIVATE_DEFAULT);
-        goto exit;
-    }
+    when_false_status(stack_is_enabled(), exit, status = STACKDISABLED);
+    enable = amxd_object_get_value(bool, pcp_cfg->object, "Enable", NULL);
+    when_false_status(enable, exit, status = LAST);
 
-    FREE(pcp_cfg->netdevname);
-    CLOSE_QUERY(pcp_cfg->netdevname_query);
+    interface = wan_interface(pcp_cfg);
+    when_str_empty_trace(interface, exit, ERROR, "Interface is empty");
 
     pcp_cfg->netdevname_query = netmodel_openQuery_getFirstParameter(interface, "PCP", "NetDevName", "netdev-bound", netmodel_traverse_down, netdevname_query_cb, (void*) pcp_cfg);
     when_null_trace(pcp_cfg->netdevname_query, exit, ERROR, "Failed to open NetDevName query");
-
+    status = LAST;
+    rv = false;
 exit:
-    return true;
+    if(status != LAST) {
+        set_status(pcp_cfg->object, status);
+    }
+    return rv;
 }
 
-int new_client(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
-    bool enable = amxd_object_get_value(bool, obj, "Enable", NULL);
+client_t* new_client(amxd_object_t* obj) {
     client_t* pcp_cfg = NULL;
+    pcpstatus_t status = ERROR;
 
     pcp_cfg = calloc(1, sizeof(client_t));
     when_null(pcp_cfg, exit);
-    pcp_cfg->client_object = obj;
+    pcp_cfg->object = obj;
     obj->priv = pcp_cfg;
 
-    if(!enable) {
-        SAH_TRACEZ_NOTICE(ME, "Deactivate PCP client");
-        deactivate_client(pcp_cfg, DEACTIVATE_DEFAULT);
-        pcp_cfg->enable = enable;
-    } else {
-        pcp_cfg->enable = enable;
-        SAH_TRACEZ_NOTICE(ME, "PCP Enabled");
-        get_netdevname(pcp_cfg);
-    }
+    enable_client(pcp_cfg);
+
+    status = LAST;
+
 exit:
-    return 0;
+    if(status != LAST) {
+        set_status(obj, status);
+    }
+    return pcp_cfg;
 }
 
 void _client_added(UNUSED const char* const sig_name,
@@ -285,57 +260,85 @@ void _client_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
 
-    new_client(templ, obj, NULL);
+    new_client(obj);
 }
 
-void _client_changed(UNUSED const char* const sig_name,
-                     const amxc_var_t* const data,
-                     UNUSED void* const priv) {
+void _client_enable_changed(UNUSED const char* const sig_name,
+                            const amxc_var_t* const data,
+                            UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
-    bool enable = amxd_object_get_value(bool, obj, "Enable", NULL);
     client_t* pcp_cfg = (client_t*) obj->priv;
+    bool enable = false;
 
+    when_null(pcp_cfg, exit);
+    when_false(stack_is_enabled(), exit);
+
+    enable = amxd_object_get_value(bool, obj, "Enable", NULL);
     if(!enable) {
-        disable_all(pcp_cfg);
-        SAH_TRACEZ_NOTICE(ME, "Deactivate PCP client");
-        deactivate_client(pcp_cfg, DEACTIVATE_DEFAULT);
-        pcp_cfg->enable = enable;
-        return;
+        disable_client(pcp_cfg, true);
+    } else {
+        enable_client(pcp_cfg);
     }
 
-    pcp_cfg->enable = enable;
-    SAH_TRACEZ_NOTICE(ME, "PCP Enabled");
-
-    get_netdevname(pcp_cfg);
+exit:
+    return;
 }
 
-struct tsce_priv {
-    amxd_trans_t* trans;
-    bool enable;
-};
+static int stack_disabled(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
+    client_t* pcp_cfg = (client_t*) obj->priv;
 
-static int trans_set_client_enable(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
-    struct tsce_priv* data = (struct tsce_priv*) priv;
-    amxd_trans_select_object(data->trans, instance);
-    amxd_trans_set_value(bool, data->trans, "Enable", data->enable);
+    when_null(pcp_cfg, exit);
+
+    disable_client(pcp_cfg, false);
+    set_status(obj, STACKDISABLED);
+exit:
     return 0;
 }
 
-void all_clients_set_enable(amxd_object_t* obj, bool enable) {
-    amxd_trans_t trans;
-    struct tsce_priv trans_data;
+static int stack_enabled(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
+    client_t* pcp_cfg = (client_t*) obj->priv;
 
-    amxd_trans_init(&trans);
+    when_null(pcp_cfg, exit);
 
-    trans_data.trans = &trans;
-    trans_data.enable = enable;
-
-    amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_select_object(&trans, obj);
-
-    amxd_object_for_all(obj, "Client.*.", trans_set_client_enable, &trans_data);
-    when_failed_trace(amxd_trans_apply(&trans, get_dm()), exit, ERROR, "Transaction failed");
-
+    enable_client(pcp_cfg);
 exit:
-    amxd_trans_clean(&trans);
+    return 0;
+}
+
+void all_clients_enable_changed(amxd_object_t* obj, bool enable) {
+    amxd_object_for_all(obj, "Client.[Enable==true].", enable ? stack_enabled : stack_disabled, NULL);
+}
+
+static void delete_client(amxd_object_t* obj) {
+    client_t* pcp_cfg = (client_t*) obj->priv;
+
+    when_null(pcp_cfg, exit);
+
+    disable_client(pcp_cfg, false);
+    FREE(obj->priv);
+exit:
+    return;
+}
+
+amxd_status_t _client_destroy(amxd_object_t* obj,
+                              UNUSED amxd_param_t* param,
+                              amxd_action_t reason,
+                              UNUSED const amxc_var_t* const args,
+                              UNUSED amxc_var_t* const retval,
+                              UNUSED void* priv) {
+    amxd_status_t status = amxd_status_unknown_error;
+
+    when_true_status(reason != action_object_destroy,
+                     exit,
+                     status = amxd_status_function_not_implemented);
+
+    when_true_status(amxd_object_get_type(obj) == amxd_object_template,
+                     exit,
+                     status = amxd_status_ok);
+
+    delete_client(obj);
+
+    status = amxd_status_ok;
+exit:
+    return status;
 }

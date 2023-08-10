@@ -139,12 +139,12 @@ include "tr181-pcp_inboundmapping.odl";
 include "tr181-pcp_outboundmapping.odl";
 
 %populate {
-    on event regexp("dm:instance-added") call server_added
+    on event "dm:instance-added" call server_added
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.$"';
 
-    on event regexp("dm:object-changed") call server_changed
+    on event "dm:object-changed" call server_enable_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.$" && contains("parameters.Enable")';
 
-    on event regexp("dm:object-changed") call server_nameoraddress_changed
+    on event "dm:object-changed" call server_nameoraddress_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.$" && contains("parameters.ServerNameOrAddress")';
 }

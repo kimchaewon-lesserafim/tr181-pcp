@@ -77,17 +77,17 @@ void _client_added(const char* const sig_name,
                    const amxc_var_t* const data,
                    void* const priv);
 
-void _client_changed(const char* const sig_name,
-                     const amxc_var_t* const data,
-                     void* const priv);
+void _client_enable_changed(const char* const sig_name,
+                            const amxc_var_t* const data,
+                            void* const priv);
 
 void _server_added(const char* const sig_name,
                    const amxc_var_t* const data,
                    void* const priv);
 
-void _server_changed(const char* const sig_name,
-                     const amxc_var_t* const data,
-                     void* const priv);
+void _server_enable_changed(const char* const sig_name,
+                            const amxc_var_t* const data,
+                            void* const priv);
 
 void _server_nameoraddress_changed(const char* const sig_name,
                                    const amxc_var_t* const data,
