@@ -1,3 +1,9 @@
+tr181-pcp (0.6.3) unstable; urgency=medium
+
+  * use libamxut + split source file
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 10 Aug 2023 08:41:57 +0000
+
 tr181-pcp (0.6.2) unstable; urgency=medium
 
   * traffic not forwarded to the third party ipv4 address

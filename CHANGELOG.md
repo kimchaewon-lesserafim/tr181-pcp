@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.3 - 2023-08-10(08:41:57 +0000)
+
+### Changes
+
+- use libamxut + split source file
+
 ## Release v0.6.2 - 2023-06-06(09:30:05 +0000)
 
 ### Fixes
