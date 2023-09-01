@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.6.5 - 2023-09-01(09:49:21 +0000)
+
+### Fixes
+
+- [tr181-pcp] Plugin in error state at boot
+
 ## Release v0.6.4 - 2023-08-10(17:50:48 +0000)
 
 ### Fixes
