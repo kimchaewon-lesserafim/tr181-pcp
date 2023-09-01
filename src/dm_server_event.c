@@ -127,6 +127,7 @@ static void add_server(server_t* server) {
     when_false_trace(rv == 0, exit, ERROR, "Failed to execute mod[pcp] func[server-add]");
 
     server->added = true;
+    set_status(server->object, SUCCESS);
 
 exit:
     amxc_var_clean(&args);
@@ -272,13 +273,17 @@ exit:
     return server;
 }
 
-static bool start_server(server_t* server) {
+static void start_server(server_t* server) {
     const char* nameoraddress = NULL;
-    bool rv = false;
+    pcpstatus_t status = ERROR;
     bool enable = amxd_object_get_value(bool, server->object, "Enable", NULL);
 
     when_false_trace(enable, skip_status, INFO, "Server is disabled");
-    when_false_trace(client_is_ready(amxd_object_findf(server->object, ".^.^")), exit, INFO, "Client is disabled");
+    if(!client_is_ready(amxd_object_findf(server->object, ".^.^"))) {
+        status = DISABLED;
+        SAH_TRACEZ_INFO(ME, "Client is disabled");
+        goto exit;
+    }
 
     nameoraddress = object_da_string(server->object, "ServerNameOrAddress");
     if(string_empty(nameoraddress)) {
@@ -301,11 +306,11 @@ static bool start_server(server_t* server) {
     }
     when_str_empty_trace(nameoraddress, exit, NOTICE, "ServerNameOrAddress is empty");
     parse_nameoraddress(server, nameoraddress);
-    rv = true;
+    status = SUCCESS;
 exit:
-    set_status(server->object, rv ? SUCCESS : ERROR);
+    set_status(server->object, status);
 skip_status:
-    return rv;
+    return;
 }
 
 // either called by:

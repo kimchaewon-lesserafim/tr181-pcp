@@ -522,12 +522,13 @@ void test_add_disabled_server_and_then_enable_it(UNUSED void** state) {
 void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* client = NULL;
+    amxd_object_t* server = NULL;
     char* status = NULL;
     amxc_var_t* s1_b = new_remove_server("server-2");
     nas_t add_server[] = {
         {.clientid = "client-1", .id = "server-2", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
     };
-    amxc_var_t* s1 = new_add_server(&add_server[0]);
+    amxc_var_t* s1 = NULL;
     amxc_string_t pcp_enable;
     const char* prefix = vendor_prefix();
     assert_non_null(prefix);
@@ -581,6 +582,13 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     client = amxd_dm_findf(dm, "PCP.Client.client-2.");
     assert_non_null(client);
     status = amxd_object_get_value(cstring_t, client, "Status", NULL);
+    assert_string_equal(status, "Disabled");
+    free(status);
+
+    s1 = new_add_server(&add_server[0]);
+    server = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-2.");
+    assert_non_null(server);
+    status = amxd_object_get_value(cstring_t, server, "Status", NULL);
     assert_string_equal(status, "Disabled");
     free(status);
 
