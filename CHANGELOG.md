@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.0 - 2023-10-16(10:27:18 +0000)
+
+### New
+
+- [amxrt][no-root-user][capability drop] All amx plugins must be adapted to run as non-root and lmited capabilities
+
 ## Release v0.6.6 - 2023-10-13(13:47:18 +0000)
 
 ### Changes
