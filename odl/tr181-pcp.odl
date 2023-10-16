@@ -21,7 +21,9 @@
         type = "syslog",
         level = "${default_log_level}"
     };
-
+    privileges = {
+        keep-all = true
+    };
     trace-zones = {
         "pcp" = "${default_trace_zone_level}"
     };
