@@ -602,6 +602,5 @@ exit:
 static AMXM_DESTRUCTOR module_exit(void) {
     amxc_htable_clean(&servers, server_it_delete);
 
-    amxm_module_deregister(&mod);
     return 0;
 }
