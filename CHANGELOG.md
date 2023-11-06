@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.1 - 2023-11-06(11:38:06 +0000)
+
+### Fixes
+
+- All amxm destructors should let top application unloading them
+
 ## Release v0.7.0 - 2023-10-16(10:27:18 +0000)
 
 ### New
