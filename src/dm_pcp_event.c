@@ -169,13 +169,9 @@ void _enable_changed(UNUSED const char* const sig_name,
 
 bool stack_is_enabled(void) {
     amxd_object_t* obj = amxd_object_findf(amxd_dm_get_root(get_dm()), "PCP.");
-    amxc_string_t param;
     bool enable = false;
 
-    amxc_string_init(&param, 0);
-    amxc_string_setf(&param, "%sEnable", vendor_prefix());
-    enable = amxd_object_get_value(bool, obj, amxc_string_get(&param, 0), NULL);
-    amxc_string_clean(&param);
+    enable = amxd_object_get_value(bool, obj, "Enable", NULL);
 
     return enable;
 }

@@ -1,84 +1,84 @@
 tr181-pcp (0.7.1) unstable; urgency=medium
 
-  * All amxm destructors should let top application unloading them
+  * Issue: HOP-4878 All amxm destructors should let top application unloading them
 
  -- SAH bot <sahbot@softathome.com>  Mon, 06 Nov 2023 11:38:09 +0000
 
 tr181-pcp (0.7.0) unstable; urgency=medium
 
-  * [amxrt][no-root-user][capability drop] All amx plugins must be adapted to run as non-root and lmited capabilities
+  * Issue: HOP-3795 [amxrt][no-root-user][capability drop] All amx plugins must be adapted to run as non-root and lmited capabilities
 
  -- SAH bot <sahbot@softathome.com>  Mon, 16 Oct 2023 10:27:18 +0000
 
 tr181-pcp (0.6.6) unstable; urgency=medium
 
-  *  All applications using sahtrace logs should use default log levels
+  * Issue: HOP-4560  All applications using sahtrace logs should use default log levels
 
  -- SAH bot <sahbot@softathome.com>  Fri, 13 Oct 2023 13:47:19 +0000
 
 tr181-pcp (0.6.5) unstable; urgency=medium
 
-  * [tr181-pcp] Plugin in error state at boot
+  * Issue: HOP-4232 [tr181-pcp] Plugin in error state at boot
 
  -- SAH bot <sahbot@softathome.com>  Fri, 01 Sep 2023 09:49:21 +0000
 
 tr181-pcp (0.6.4) unstable; urgency=medium
 
-  * Device.PCP.Enable StackDisabled
+  * Issue: HOP-3202 Device.PCP.Enable StackDisabled
 
  -- SAH bot <sahbot@softathome.com>  Thu, 10 Aug 2023 17:50:48 +0000
 
 tr181-pcp (0.6.3) unstable; urgency=medium
 
-  * use libamxut + split source file
+  * Issue: HOP-4094 use libamxut + split source file
 
  -- SAH bot <sahbot@softathome.com>  Thu, 10 Aug 2023 08:41:57 +0000
 
 tr181-pcp (0.6.2) unstable; urgency=medium
 
-  * traffic not forwarded to the third party ipv4 address
+  * Issue: HOP-3339 traffic not forwarded to the third party ipv4 address
 
  -- SAH bot <sahbot@softathome.com>  Tue, 06 Jun 2023 09:30:06 +0000
 
 tr181-pcp (0.6.1) unstable; urgency=medium
 
-  * traffic not forwarded to the third party ipv4 address
+  * Issue: HOP-3339 traffic not forwarded to the third party ipv4 address
 
  -- SAH bot <sahbot@softathome.com>  Tue, 16 May 2023 10:17:53 +0000
 
 tr181-pcp (0.6.0) unstable; urgency=medium
 
-  * Use sah_lib_c-ares instead of opensource_c-ares
+  * Issue: NET-4612 Use sah_lib_c-ares instead of opensource_c-ares
 
  -- SAH bot <sahbot@softathome.com>  Thu, 23 Mar 2023 15:23:20 +0000
 
 tr181-pcp (0.5.0) unstable; urgency=medium
 
-  * Implement DNS retry mechanism
+  * Issue: HOP-3121 Implement DNS retry mechanism
 
  -- SAH bot <sahbot@softathome.com>  Wed, 22 Mar 2023 08:32:29 +0000
 
 tr181-pcp (0.4.1) unstable; urgency=medium
 
-  * [Config] enable configurable coredump generation
+  * Issue: HOP-3072 [Config] enable configurable coredump generation
 
  -- SAH bot <sahbot@softathome.com>  Thu, 09 Mar 2023 09:17:38 +0000
 
 tr181-pcp (0.4.0) unstable; urgency=medium
 
-  * Add global Enable parameter to PCP datamodel
+  * Issue: HOP-2622 Add global Enable parameter to PCP datamodel
 
  -- SAH bot <sahbot@softathome.com>  Tue, 31 Jan 2023 11:47:58 +0000
 
 tr181-pcp (0.3.5) unstable; urgency=medium
 
-  * Sometimes PCP server stays disabled even though it is enabled
+  * Issue: HOP-2633 Sometimes PCP server stays disabled even though it is enabled
 
  -- SAH bot <sahbot@softathome.com>  Fri, 27 Jan 2023 11:12:23 +0000
 
 tr181-pcp (0.3.4) unstable; urgency=medium
 
-  * can't enable server when the server instance was added with Enable==False
+  * Issue: HOP-2456 can't enable server when the server instance was added with Enable==False
 
  -- SAH bot <sahbot@softathome.com>  Thu, 12 Jan 2023 10:49:34 +0000
 
@@ -90,7 +90,7 @@ tr181-pcp (0.3.3) unstable; urgency=medium
 
 tr181-pcp (0.3.2) unstable; urgency=medium
 
-  * [Config] coredump generation should be configurable
+  * Issue: HOP-2328 [Config] coredump generation should be configurable
 
  -- SAH bot <sahbot@softathome.com>  Fri, 09 Dec 2022 09:30:56 +0000
 
@@ -103,49 +103,49 @@ tr181-pcp (0.3.1) unstable; urgency=medium
 
 tr181-pcp (0.3.0) unstable; urgency=medium
 
-  * add firewall rules to forward traffic for PCP mapped packets
+  * Issue: HOP-2138 add firewall rules to forward traffic for PCP mapped packets
 
  -- SAH bot <sahbot@softathome.com>  Tue, 15 Nov 2022 12:49:05 +0000
 
 tr181-pcp (0.2.5) unstable; urgency=medium
 
-  * sometimes aftr_name doesn't resolve to ipv6 address at boot
+  * Issue: HOP-2110 sometimes aftr_name doesn't resolve to ipv6 address at boot
 
  -- SAH bot <sahbot@softathome.com>  Mon, 24 Oct 2022 12:14:16 +0000
 
 tr181-pcp (0.2.4) unstable; urgency=medium
 
-  * c-ares timer expired loop
+  * Issue: HOP-2109 c-ares timer expired loop
 
  -- SAH bot <sahbot@softathome.com>  Mon, 24 Oct 2022 07:59:35 +0000
 
 tr181-pcp (0.2.3) unstable; urgency=medium
 
-  * document what is supported
+  * Issue: HOP-2089 document what is supported
 
  -- SAH bot <sahbot@softathome.com>  Fri, 14 Oct 2022 09:00:10 +0000
 
 tr181-pcp (0.2.2) unstable; urgency=medium
 
-  * use libc-ares for async dns
+  * Issue: HOP-2063 use libc-ares for async dns
 
  -- SAH bot <sahbot@softathome.com>  Thu, 13 Oct 2022 15:07:55 +0000
 
 tr181-pcp (0.2.1) unstable; urgency=medium
 
-  * Improve plugin boot order
+  * Issue: HOP-2031 Improve plugin boot order
 
  -- SAH bot <sahbot@softathome.com>  Thu, 13 Oct 2022 08:32:57 +0000
 
 tr181-pcp (0.2.0) unstable; urgency=medium
 
-  * Implement pcp mapping according to tr181
+  * Issue: HOP-1822 Implement pcp mapping according to tr181
 
  -- SAH bot <sahbot@softathome.com>  Fri, 07 Oct 2022 07:15:37 +0000
 
 tr181-pcp (0.1.0) unstable; urgency=medium
 
-  * Implement pcp mapping according to tr181
+  * Issue: HOP-1822 Implement pcp mapping according to tr181
 
  -- SAH bot <sahbot@softathome.com>  Mon, 12 Sep 2022 06:09:37 +0000
 

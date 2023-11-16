@@ -110,7 +110,7 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
         "}"
         "%populate {"
         "    object PCP {"
-        "        parameter '${prefix_}Enable' = true;"
+        "        parameter Enable = true;"
         "    }"
         "}";
 

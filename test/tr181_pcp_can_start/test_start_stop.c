@@ -529,12 +529,8 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
         {.clientid = "client-1", .id = "server-2", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
     };
     amxc_var_t* s1 = NULL;
-    amxc_string_t pcp_enable;
     const char* prefix = vendor_prefix();
     assert_non_null(prefix);
-
-    amxc_string_init(&pcp_enable, 0);
-    amxc_string_setf(&pcp_enable, "%sEnable", prefix);
 
     print_message("add second PCP client instance\n");
     amxd_trans_init(&trans);
@@ -564,7 +560,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.");
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_set_value(bool, &trans, amxc_string_get(&pcp_enable, 0), false);
+    amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
 
@@ -596,7 +592,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.");
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
-    amxd_trans_set_value(bool, &trans, amxc_string_get(&pcp_enable, 0), true);
+    amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     expect_check(unit_tests_add_server, args, server_equal_check, s1);
 
@@ -627,5 +623,4 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     free(status);
     amxc_var_delete(&s1);
     amxc_var_delete(&s1_b);
-    amxc_string_clean(&pcp_enable);
 }
