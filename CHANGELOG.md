@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.7.2 - 2023-11-16(14:48:10 +0000)
+
+### Fixes
+
+- [tr181-pcp] ServerAddressInUse and ServerNameOrAddress are not configured
+
 ## Release v0.7.1 - 2023-11-06(11:38:06 +0000)
 
 ### Fixes
