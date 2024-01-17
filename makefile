@@ -37,6 +37,7 @@ install: all
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_outboundmapping.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_outboundmapping.odl
 	$(INSTALL) -d -m 0755 $(DEST)//etc/amx/$(COMPONENT)/defaults.d
 	$(foreach odl,$(wildcard odl/defaults.d/*.odl), $(INSTALL) -D -p -m 0644 $(odl) $(DEST)/etc/amx/$(COMPONENT)/defaults.d/;)
+	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(DEST)/etc/amx/tr181-device/defaults.d/01_device-pcp_mapping.odl
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/$(COMPONENT).so $(DEST)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-pcp-libpcp.so $(DEST)/usr/lib/amx/$(COMPONENT)/modules/mod-pcp-libpcp.so
 	$(INSTALL) -d -m 0755 $(DEST)$(BINDIR)
@@ -52,6 +53,7 @@ package: all
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_outboundmapping.odl $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_outboundmapping.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)//etc/amx/$(COMPONENT)/defaults.d
 	$(INSTALL) -D -p -m 0644 odl/defaults.d/*.odl $(PKGDIR)/etc/amx/$(COMPONENT)/defaults.d/
+	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(PKGDIR)/etc/amx/tr181-device/defaults.d/01_device-pcp_mapping.odl
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/object/$(COMPONENT).so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so
 	$(INSTALL) -D -p -m 0644 output/$(MACHINE)/mod-pcp-libpcp.so $(PKGDIR)/usr/lib/amx/$(COMPONENT)/modules/mod-pcp-libpcp.so
 	$(INSTALL) -d -m 0755 $(PKGDIR)$(BINDIR)
@@ -73,6 +75,7 @@ doc:
 	$(eval ODLFILES += odl/$(COMPONENT)_outboundmapping.odl)
 	# expand/substitute source wildcard instead of using destination directory: the destination directory can contain files from another artifact not intended for pcb_docgen use
 	$(eval ODLFILES += $(wildcard odl/defaults.d/*.odl))
+	$(eval ODLFILES += odl/$(COMPONENT)_mapping.odl)
 
 	mkdir -p output/xml
 	mkdir -p output/html
