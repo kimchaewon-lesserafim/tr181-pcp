@@ -95,9 +95,7 @@ static void handle_addrinfo_result(void* arg, int status, UNUSED int timeouts, s
     // only stop this timer when result is ARES_SUCCESS
     amxp_timer_stop(server->async_dns.retransmission);
 
-    if(&server->async_dns.addrinfo != NULL) {
-        amxc_var_delete(&server->async_dns.addrinfo);
-    }
+    amxc_var_delete(&server->async_dns.addrinfo);
     amxc_var_new(&server->async_dns.addrinfo);
     amxc_var_set_type(server->async_dns.addrinfo, AMXC_VAR_ID_LIST);
 
