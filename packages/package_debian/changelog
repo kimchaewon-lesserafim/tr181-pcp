@@ -1,3 +1,9 @@
+tr181-pcp (0.9.2) unstable; urgency=medium
+
+  * [tr181-pcp] Make it compile with openwrt23.05 toolchain
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 02 May 2024 14:36:02 +0000
+
 tr181-pcp (0.9.1) unstable; urgency=medium
 
   * Make amxb timeouts configurable

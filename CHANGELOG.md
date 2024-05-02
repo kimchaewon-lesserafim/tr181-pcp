@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.9.2 - 2024-05-02(14:36:02 +0000)
+
+### Fixes
+
+- [tr181-pcp] Make it compile with openwrt23.05 toolchain
+
 ## Release v0.9.1 - 2024-04-10(16:01:43 +0000)
 
 ### Changes
