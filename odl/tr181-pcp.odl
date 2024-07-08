@@ -38,6 +38,8 @@
 import "${name}.so" as pcp;
 
 include "${name}_definition.odl";
+#include "${name}_caps.odl";
+requires "Users.User.";
 
 %define {
     entry-point pcp.pcp_main;

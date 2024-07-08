@@ -4,3 +4,4 @@ output/*
 !**/defaults.d
 **/*.so
 **/*.o
+odl/*_caps.odl
