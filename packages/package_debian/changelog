@@ -1,3 +1,9 @@
+tr181-pcp (0.10.0) unstable; urgency=medium
+
+  * amx plugin should not run as root user
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 09 Jul 2024 12:53:59 +0000
+
 tr181-pcp (0.9.2) unstable; urgency=medium
 
   * [tr181-pcp] Make it compile with openwrt23.05 toolchain
