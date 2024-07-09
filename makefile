@@ -21,10 +21,12 @@ endef
 # targets
 all:
 	$(MAKE) -C src all
+	$(MAKE) -C odl all
 	$(MAKE) -C mod-pcp-libpcp/src all
 
 clean:
 	$(MAKE) -C src clean
+	$(MAKE) -C odl clean
 	$(MAKE) -C test clean
 	$(MAKE) -C mod-pcp-libpcp/src clean
 
@@ -35,6 +37,7 @@ install: all
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_server.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_server.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_inboundmapping.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_inboundmapping.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_outboundmapping.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_outboundmapping.odl
+	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_caps.odl $(DEST)/etc/amx/$(COMPONENT)/$(COMPONENT)_caps.odl
 	$(INSTALL) -d -m 0755 $(DEST)//etc/amx/$(COMPONENT)/defaults.d
 	$(foreach odl,$(wildcard odl/defaults.d/*.odl), $(INSTALL) -D -p -m 0644 $(odl) $(DEST)/etc/amx/$(COMPONENT)/defaults.d/;)
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(DEST)/etc/amx/tr181-device/extensions/01_device-pcp_mapping.odl
@@ -51,6 +54,7 @@ package: all
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_server.odl $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_server.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_inboundmapping.odl $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_inboundmapping.odl
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_outboundmapping.odl $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_outboundmapping.odl
+	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_caps.odl $(PKGDIR)/etc/amx/$(COMPONENT)/$(COMPONENT)_caps.odl
 	$(INSTALL) -d -m 0755 $(PKGDIR)//etc/amx/$(COMPONENT)/defaults.d
 	$(INSTALL) -D -p -m 0644 odl/defaults.d/*.odl $(PKGDIR)/etc/amx/$(COMPONENT)/defaults.d/
 	$(INSTALL) -D -p -m 0644 odl/$(COMPONENT)_mapping.odl $(PKGDIR)/etc/amx/tr181-device/extensions/01_device-pcp_mapping.odl
@@ -74,6 +78,7 @@ doc:
 	$(eval ODLFILES += odl/$(COMPONENT)_server.odl)
 	$(eval ODLFILES += odl/$(COMPONENT)_inboundmapping.odl)
 	$(eval ODLFILES += odl/$(COMPONENT)_outboundmapping.odl)
+	$(eval ODLFILES += odl/$(COMPONENT)_caps.odl)
 	# expand/substitute source wildcard instead of using destination directory: the destination directory can contain files from another artifact not intended for pcb_docgen use
 	$(eval ODLFILES += $(wildcard odl/defaults.d/*.odl))
 	$(eval ODLFILES += odl/$(COMPONENT)_mapping.odl)

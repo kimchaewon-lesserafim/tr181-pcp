@@ -45,3 +45,5 @@ PROCMONDIR ?= $(PREFIX)lib/processmonitor/scripts
 
 # default config options
 CONFIG_SAH_AMX_TR181_PCP_ORDER ?= 70
+CONFIG_SAH_AMX_TR181_PCP_RUN_AS_USER ?= tr181_app
+CONFIG_SAH_AMX_TR181_PCP_RUN_AS_GROUP ?= tr181_app
