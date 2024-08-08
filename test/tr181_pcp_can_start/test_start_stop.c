@@ -529,8 +529,6 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
         {.clientid = "client-1", .id = "server-2", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
     };
     amxc_var_t* s1 = NULL;
-    const char* prefix = vendor_prefix();
-    assert_non_null(prefix);
 
     print_message("add second PCP client instance\n");
     amxd_trans_init(&trans);
