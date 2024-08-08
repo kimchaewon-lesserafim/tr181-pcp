@@ -157,7 +157,6 @@ static inline const char* object_da_string(amxd_object_t* object, const char* na
 
 amxd_dm_t* get_dm(void);
 amxo_parser_t* get_parser(void);
-const char* vendor_prefix(void);
 const char* pcpstatus_to_str(pcpstatus_t pcpstatus);
 void set_status(amxd_object_t* obj, pcpstatus_t status);
 bool stack_is_enabled(void);

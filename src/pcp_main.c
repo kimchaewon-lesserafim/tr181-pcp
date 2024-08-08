@@ -88,11 +88,6 @@ static inline amxc_var_t* get_config(void) {
     return pcp_parser != NULL ? &pcp_parser->config : NULL;
 }
 
-const char* vendor_prefix(void) {
-    const char* prefix = GET_CHAR(get_config(), "prefix_");
-    return prefix == NULL ? "" : prefix;
-}
-
 static void read_handler(int fd, void* data) {
     amxc_var_t* var = (amxc_var_t*) data;
     amxc_var_t ret;
