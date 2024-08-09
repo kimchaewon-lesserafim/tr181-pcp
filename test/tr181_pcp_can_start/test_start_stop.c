@@ -160,7 +160,7 @@ void test_add_inboundmapping(UNUSED void** state) {
     };
     amxc_var_t* m1 = new_add_map(&add_map[0]);
     nsp_t pinhole[] = {
-        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = 1}, // bug protocol == 1 ?
+        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = -1},
     };
     amxc_var_t* p1 = new_set_pinhole(&pinhole[0]);
 
@@ -305,7 +305,7 @@ void test_change_server(UNUSED void** state) {
     amxc_var_t* s1 = NULL;
     amxc_var_t* p1_b = new_delete_pinhole("map-1");
     nsp_t pinhole[] = {
-        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = 1}, // bug protocol == 1 ?
+        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = -1},
     };
     amxc_var_t* p1 = new_set_pinhole(&pinhole[0]);
 
@@ -371,7 +371,7 @@ void test_change_client(UNUSED void** state) {
     amxc_var_t* s1 = NULL;
     amxc_var_t* p1_b = new_delete_pinhole("map-1");
     nsp_t pinhole[] = {
-        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = 1}, // bug protocol == 1 ?
+        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = -1},
     };
     amxc_var_t* p1 = new_set_pinhole(&pinhole[0]);
 
