@@ -88,59 +88,6 @@ static inline amxc_var_t* get_config(void) {
     return pcp_parser != NULL ? &pcp_parser->config : NULL;
 }
 
-static void read_handler(int fd, void* data) {
-    amxc_var_t* var = (amxc_var_t*) data;
-    amxc_var_t ret;
-    int rv = -1;
-
-    amxc_var_init(&ret);
-
-    SAH_TRACEZ_INFO(ME, "Execute mod-pcp' read-handler");
-    rv = amxm_execute_function("pcp", "pcp", "read-handler", var, &ret);
-    if(rv != 0) {
-        SAH_TRACEZ_ERROR(ME, "Failed to execute mod-pcp' read-handler");
-        amxo_connection_remove(get_parser(), fd); // otherwise stuck in read_handler loop
-        amxc_var_delete(&var);
-        goto exit;
-    }
-
-exit:
-    amxc_var_clean(&ret);
-}
-
-static int event_loop_add_fd(UNUSED const char* function_name,
-                             amxc_var_t* args,
-                             UNUSED amxc_var_t* ret) {
-    amxc_var_t* var = NULL;
-    const char* key = GET_CHAR(args, "id");
-    int fd = amxc_var_constcast(fd_t, GET_ARG(args, "fd"));
-
-    if(string_empty(key)) {
-        SAH_TRACEZ_WARNING(ME, "Cannot add fd to event loop without 'id'");
-        return -1;
-    }
-
-    var = amxc_var_get_key(&read_handlers, key, AMXC_VAR_FLAG_DEFAULT);
-    if(NULL != var) {
-        int fd_old = amxc_var_constcast(fd_t, GET_ARG(var, "fd"));
-        SAH_TRACEZ_INFO(ME, "Remove fd[%s] from event loop", GET_CHAR(var, "id"));
-        amxo_connection_remove(get_parser(), fd_old);
-    }
-
-    if(fd > 0) {
-        if(NULL == var) {
-            var = amxc_var_add_new_key(&read_handlers, key);
-        }
-        amxc_var_move(var, args);
-
-        SAH_TRACEZ_INFO(ME, "Add fd[%s] to event loop", key);
-
-        amxo_connection_add(get_parser(), fd, read_handler, NULL, AMXO_CUSTOM, var);
-    }
-
-    return 0;
-}
-
 static void load_mod_core(void) {
     amxm_module_t* mod = NULL;
 
@@ -148,7 +95,6 @@ static void load_mod_core(void) {
 
     // methods that can be called from modules
     amxm_module_register(&mod, NULL, "core");
-    amxm_module_add_function(mod, "event-loop-add-fd", event_loop_add_fd);
     amxm_module_add_function(mod, "map-state-changed", inboundmapping_state_changed);
 }
 
