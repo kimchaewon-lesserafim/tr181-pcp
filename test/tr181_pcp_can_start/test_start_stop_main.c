@@ -72,6 +72,7 @@ int main(void) {
         cmocka_unit_test(test_add_client),
         cmocka_unit_test(test_add_server),
         cmocka_unit_test(test_add_inboundmapping),
+        cmocka_unit_test(test_inmap_change_protocol),
         cmocka_unit_test(test_add_filter),
         cmocka_unit_test(test_change_filter),
         cmocka_unit_test(test_change_inboundmapping),

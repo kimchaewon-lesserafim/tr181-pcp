@@ -315,21 +315,17 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
 
     if(status == SUCCESS) {
         inmap_t* map = (inmap_t*) obj->priv;
-        if(!map->firewall_opened) {
-            amxd_object_t* server_obj = get_server_by_mapping(obj);
-            amxd_object_t* client_obj = get_client_by_server(server_obj);
-            const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
-            const char* interface = object_da_string(client_obj, "WANInterface");
-            uint32_t internal_port = amxd_object_get_value(uint32_t, obj, "InternalPort", NULL);
-            int protocol = amxd_object_get_value(int32_t, obj, "ProtocolNumber", NULL);
-            bool retval = false;
+        amxd_object_t* server_obj = get_server_by_mapping(obj);
+        amxd_object_t* client_obj = get_client_by_server(server_obj);
+        const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
+        const char* interface = object_da_string(client_obj, "WANInterface");
+        uint32_t internal_port = amxd_object_get_value(uint32_t, obj, "InternalPort", NULL);
+        int protocol = amxd_object_get_value(int32_t, obj, "ProtocolNumber", NULL);
+        bool retval = false;
 
-            retval = open_firewall(mid, internal_ip, internal_port, protocol, interface);
-            if(!retval) {
-                SAH_TRACEZ_ERROR(ME, "Failed to open firewall for InboundMapping[%s]", mid);
-            }
-            map->firewall_opened = true;
-        }
+        retval = open_or_update_firewall(mid, internal_ip, internal_port, protocol, interface);
+        when_false_trace(retval, exit, ERROR, "InboundMapping[%s] failed to %s firewall", mid, map->firewall_opened ? "open" : "update");
+        map->firewall_opened = true;
     } else {
         inmap_t* map = (inmap_t*) obj->priv;
         if(map->firewall_opened) {

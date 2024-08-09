@@ -72,39 +72,6 @@
 #include <amxb/amxb_be.h>
 #include <amxb/amxb_connect.h>
 
-typedef struct {
-    const char* id;
-    const char* interface;
-    const char* internal_client;
-    const char* origin;
-    int protocol;
-    bool enable;
-    uint32_t destination_port;
-} nsp_t;
-
-typedef struct {
-    const char* clientid;
-    const char* id;
-    const char* ip_address;
-    uint32_t port;
-    amxc_var_t* maps;
-} nas_t;
-
-typedef struct {
-    const char* id;
-    const char* mapid;
-    uint32_t lifetime;
-    uint32_t port;
-    int32_t protocol;
-    const char* third_party_address;
-    amxc_var_t* filters;
-} nam_t;
-
-typedef struct {
-    const char* id;
-    const char* map_id;
-} nrm_t;
-
 void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl);
 void pcp_unit_test_teardown(void);
 #define handle_events amxut_bus_handle_events
@@ -125,11 +92,11 @@ int unit_tests_remove_server(const char* function_name, amxc_var_t* args, amxc_v
 int unit_tests_add_map(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
 int unit_tests_remove_map(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
 
-amxc_var_t* new_set_pinhole(nsp_t* ctx);
+amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const char* interface, const char* dest, const char* origin, int protocol);
 amxc_var_t* new_delete_pinhole(const char* id);
-amxc_var_t* new_add_server(nas_t* ctx);
+amxc_var_t* new_add_server(const char* client, const char* server, const char* ip, uint32_t port, amxc_var_t* map);
 amxc_var_t* new_remove_server(const char* name);
-amxc_var_t* new_add_map(nam_t* ctx);
-amxc_var_t* new_remove_map(nrm_t* ctx);
+amxc_var_t* new_add_map(const char* server, const char* map, uint32_t lifetime, uint32_t port, int32_t protocol, const char* third_party_address, amxc_var_t* filter);
+amxc_var_t* new_remove_map(const char* server, const char* map);
 
 #endif // __COMMON_MOCK_H__

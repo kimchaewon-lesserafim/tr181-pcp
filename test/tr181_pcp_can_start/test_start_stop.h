@@ -69,6 +69,7 @@ int test_teardown(void** state);
 void test_add_client(void** state);
 void test_add_server(void** state);
 void test_add_inboundmapping(void** state);
+void test_inmap_change_protocol(void** state);
 void test_add_filter(void** state);
 void test_change_filter(void** state);
 void test_change_inboundmapping(void** state);

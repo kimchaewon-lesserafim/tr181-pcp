@@ -72,7 +72,7 @@
 
 #define ME "pcp"
 
-bool open_firewall(
+bool open_or_update_firewall(
     const char* id,
     const char* internal_ip,
     uint32_t internal_port,

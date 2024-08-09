@@ -85,6 +85,36 @@
 static amxd_dm_t* dm = NULL;
 static amxo_parser_t* parser = NULL;
 
+#define expect_ut_add_server(CID, SID, IP, PORT, MAP) do { \
+        amxc_var_t* __var = new_add_server(CID, SID, IP, PORT, MAP); \
+        expect_check(unit_tests_add_server, args, server_equal_check, __var); \
+} while(0);
+
+#define expect_ut_remove_server(SID) do { \
+        amxc_var_t* __var = new_remove_server(SID); \
+        expect_check(unit_tests_remove_server, args, server_equal_check, __var); \
+} while(0);
+
+#define expect_ut_add_map(SID, MID, LIFETIME, PORT, PROTOCOL, DEST, FILTER) do { \
+        amxc_var_t* __var = new_add_map(SID, MID, LIFETIME, PORT, PROTOCOL, DEST, FILTER); \
+        expect_check(unit_tests_add_map, args, map_equal_check, __var); \
+} while(0);
+
+#define expect_ut_remove_map(SID, MID) do { \
+        amxc_var_t* __var = new_remove_map(SID, MID); \
+        expect_check(unit_tests_remove_map, args, map_equal_check, __var); \
+} while(0);
+
+#define expect_ut_set_pinhole(ID, PORT, ADDR, PROTOCOL) do { \
+        amxc_var_t* __var = new_set_pinhole(ID, PORT, true, "Device.IP.Interface.2.", ADDR, "System", PROTOCOL); \
+        expect_check(unit_tests_set_pinhole, args, pinhole_equal_check, __var); \
+} while(0);
+
+#define expect_ut_delete_pinhole(ID) do { \
+        amxc_var_t* __var = new_delete_pinhole(ID); \
+        expect_check(unit_tests_delete_pinhole, args, pinhole_equal_check, __var); \
+} while(0);
+
 int test_setup(void** state) {
     amxut_bus_setup(state);
     pcp_unit_test_setup(&dm, &parser, NULL);
@@ -127,10 +157,6 @@ void test_add_client(UNUSED void** state) {
 void test_add_server(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* server = NULL;
-    nas_t add_server[] = {
-        {.clientid = "client-1", .id = "server-1", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
-    };
-    amxc_var_t* s1 = new_add_server(&add_server[0]);
 
     server = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.");
     assert_null(server);
@@ -142,27 +168,17 @@ void test_add_server(UNUSED void** state) {
     amxd_trans_set_value(cstring_t, &trans, "Origin", "DHCPv6");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_server, args, server_equal_check, s1);
+    expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, NULL);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.", "Status", "Enabled");
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.", "ServerAddressInUse", "2a00:1450:4007:816::200e");
     amxut_dm_param_equals(csv_string_t, "PCP.Client.client-1.Server.server-1.", "AdditionalServerAddresses", "");
-
-    amxc_var_delete(&s1);
 }
 
 void test_add_inboundmapping(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
-    nam_t add_map[] = {
-        {.id = "server-1", .mapid = "map-1", .lifetime = 0, .port = 0, .protocol = -1, .third_party_address = "192.168.0.228"},
-    };
-    amxc_var_t* m1 = new_add_map(&add_map[0]);
-    nsp_t pinhole[] = {
-        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = -1},
-    };
-    amxc_var_t* p1 = new_set_pinhole(&pinhole[0]);
 
     map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
     assert_null(map);
@@ -175,35 +191,41 @@ void test_add_inboundmapping(UNUSED void** state) {
     amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.0.228");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_map, args, map_equal_check, m1);
-    expect_check(unit_tests_set_pinhole, args, pinhole_equal_check, p1);
+    expect_ut_add_map("server-1", "map-1", 0, 0, -1, "192.168.0.228", NULL);
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", -1);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
+}
 
-    amxc_var_delete(&m1);
-    amxc_var_delete(&p1);
+void test_inmap_change_protocol(UNUSED void** state) {
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1");
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 17);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    amxd_trans_clean(&trans);
+    expect_ut_add_map("server-1", "map-1", 0, 0, 17, "192.168.0.228", NULL);
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    handle_events();
 }
 
 void test_add_filter(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
-    nam_t add_map[] = {
-        {.id = "server-1", .mapid = "map-1", .lifetime = 0, .port = 0, .protocol = -1, .third_party_address = "192.168.0.228"},
-    };
-    amxc_var_t* m1 = NULL;
+    amxc_var_t filter;
     amxc_var_t* f1 = NULL;
 
     map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
     assert_non_null(map);
 
-    amxc_var_new(&add_map[0].filters);
-    amxc_var_set_type(add_map[0].filters, AMXC_VAR_ID_LIST);
-    f1 = amxc_var_add(amxc_htable_t, add_map[0].filters, NULL);
+    amxc_var_init(&filter);
+    amxc_var_set_type(&filter, AMXC_VAR_ID_LIST);
+    f1 = amxc_var_add(amxc_htable_t, &filter, NULL);
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 128);
-    m1 = new_add_map(&add_map[0]);
 
     print_message("add 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1'\n");
     amxd_trans_init(&trans);
@@ -211,34 +233,29 @@ void test_add_filter(UNUSED void** state) {
     amxd_trans_add_inst(&trans, 0, "filter-1");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_map, args, map_equal_check, m1);
+    expect_ut_add_map("server-1", "map-1", 0, 0, 17, "192.168.0.228", &filter);
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
-
-    amxc_var_delete(&m1);
-    amxc_var_delete(&add_map[0].filters);
+    amxc_var_clean(&filter);
 }
 
 void test_change_filter(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
-    nam_t add_map[] = {
-        {.id = "server-1", .mapid = "map-1", .lifetime = 0, .port = 0, .protocol = -1, .third_party_address = "192.168.0.228"},
-    };
-    amxc_var_t* m1 = NULL;
+    amxc_var_t filter;
     amxc_var_t* f1 = NULL;
 
     map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
     assert_non_null(map);
 
-    amxc_var_new(&add_map[0].filters);
-    amxc_var_set_type(add_map[0].filters, AMXC_VAR_ID_LIST);
-    f1 = amxc_var_add(amxc_htable_t, add_map[0].filters, NULL);
+    amxc_var_init(&filter);
+    amxc_var_set_type(&filter, AMXC_VAR_ID_LIST);
+    f1 = amxc_var_add(amxc_htable_t, &filter, NULL);
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
-    m1 = new_add_map(&add_map[0]);
 
     print_message("change parameter PrefixLength of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1.Filter.filter-1'\n");
     amxd_trans_init(&trans);
@@ -246,34 +263,30 @@ void test_change_filter(UNUSED void** state) {
     amxd_trans_set_value(uint32_t, &trans, "PrefixLength", 24);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_map, args, map_equal_check, m1);
+    expect_ut_add_map("server-1", "map-1", 0, 0, 17, "192.168.0.228", &filter);
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
 
-    amxc_var_delete(&m1);
-    amxc_var_delete(&add_map[0].filters);
+    amxc_var_clean(&filter);
 }
 
 void test_change_inboundmapping(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
-    nam_t add_map[] = {
-        {.id = "server-1", .mapid = "map-1", .lifetime = 60, .port = 0, .protocol = -1, .third_party_address = "192.168.0.228"},
-    };
-    amxc_var_t* m1 = NULL;
+    amxc_var_t filter;
     amxc_var_t* f1 = NULL;
 
     map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
     assert_non_null(map);
 
-    amxc_var_new(&add_map[0].filters);
-    amxc_var_set_type(add_map[0].filters, AMXC_VAR_ID_LIST);
-    f1 = amxc_var_add(amxc_htable_t, add_map[0].filters, NULL);
+    amxc_var_init(&filter);
+    amxc_var_set_type(&filter, AMXC_VAR_ID_LIST);
+    f1 = amxc_var_add(amxc_htable_t, &filter, NULL);
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
-    m1 = new_add_map(&add_map[0]);
 
     print_message("change parameter Lifetime of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1'\n");
     amxd_trans_init(&trans);
@@ -281,48 +294,32 @@ void test_change_inboundmapping(UNUSED void** state) {
     amxd_trans_set_value(uint32_t, &trans, "Lifetime", 60);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_map, args, map_equal_check, m1);
+    expect_ut_add_map("server-1", "map-1", 60, 0, 17, "192.168.0.228", &filter);
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
 
-    amxc_var_delete(&m1);
-    amxc_var_delete(&add_map[0].filters);
+    amxc_var_clean(&filter);
 }
 
 void test_change_server(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
-    amxc_var_t* s1_b = new_remove_server("server-1");
-    nam_t add_map[] = {
-        {.id = "server-1", .mapid = "map-1", .lifetime = 60, .port = 0, .protocol = -1, .third_party_address = "192.168.0.228"},
-    };
     amxc_var_t* m1 = NULL;
+    amxc_var_t filter;
     amxc_var_t* f1 = NULL;
-    nas_t add_server[] = {
-        {.clientid = "client-1", .id = "server-1", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
-    };
-    amxc_var_t* s1 = NULL;
-    amxc_var_t* p1_b = new_delete_pinhole("map-1");
-    nsp_t pinhole[] = {
-        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = -1},
-    };
-    amxc_var_t* p1 = new_set_pinhole(&pinhole[0]);
 
     map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
     assert_non_null(map);
 
-    amxc_var_new(&add_map[0].filters);
-    amxc_var_set_type(add_map[0].filters, AMXC_VAR_ID_LIST);
-    f1 = amxc_var_add(amxc_htable_t, add_map[0].filters, NULL);
+    amxc_var_init(&filter);
+    amxc_var_set_type(&filter, AMXC_VAR_ID_LIST);
+    f1 = amxc_var_add(amxc_htable_t, &filter, NULL);
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
-    m1 = new_add_map(&add_map[0]);
-    add_server[0].maps = GET_ARG(m1, "map");
-    amxc_var_take_it(add_server[0].maps); // hack to reuse new_add_map for new_add_server
-    amxc_var_delete(&m1);
-    s1 = new_add_server(&add_server[0]);
+    m1 = new_add_map("server-1", "map-1", 60, 0, 17, "192.168.0.228", &filter); // hack to reuse new_add_map for new_add_server
 
     print_message("disable 'PCP.Client.client-1.Server.server-1'\n");
     amxd_trans_init(&trans);
@@ -330,8 +327,8 @@ void test_change_server(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
-    expect_check(unit_tests_delete_pinhole, args, pinhole_equal_check, p1_b);
+    expect_ut_remove_server("server-1");
+    expect_ut_delete_pinhole("map-1");
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Disabled");
@@ -342,53 +339,33 @@ void test_change_server(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_server, args, server_equal_check, s1);
-    expect_check(unit_tests_set_pinhole, args, pinhole_equal_check, p1);
+    expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
 
-    amxc_var_delete(&s1_b);
-    amxc_var_delete(&add_map[0].filters);
-    amxc_var_delete(&add_server[0].maps);
-    amxc_var_delete(&s1);
-    amxc_var_delete(&p1);
-    amxc_var_delete(&p1_b);
+    amxc_var_clean(&filter);
+    amxc_var_delete(&m1);
 }
 
 void test_change_client(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* map = NULL;
-    amxc_var_t* s1_b = new_remove_server("server-1");
-    nam_t add_map[] = {
-        {.id = "server-1", .mapid = "map-1", .lifetime = 60, .port = 0, .protocol = -1, .third_party_address = "192.168.0.228"},
-    };
     amxc_var_t* m1 = NULL;
+    amxc_var_t filter;
     amxc_var_t* f1 = NULL;
-    nas_t add_server[] = {
-        {.clientid = "client-1", .id = "server-1", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
-    };
-    amxc_var_t* s1 = NULL;
-    amxc_var_t* p1_b = new_delete_pinhole("map-1");
-    nsp_t pinhole[] = {
-        {.id = "map-1", .destination_port = 0, .enable = true, .interface = "Device.IP.Interface.2.", .internal_client = "192.168.0.228", .origin = "System", .protocol = -1},
-    };
-    amxc_var_t* p1 = new_set_pinhole(&pinhole[0]);
 
     map = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1.");
     assert_non_null(map);
 
-    amxc_var_new(&add_map[0].filters);
-    amxc_var_set_type(add_map[0].filters, AMXC_VAR_ID_LIST);
-    f1 = amxc_var_add(amxc_htable_t, add_map[0].filters, NULL);
+    amxc_var_init(&filter);
+    amxc_var_set_type(&filter, AMXC_VAR_ID_LIST);
+    f1 = amxc_var_add(amxc_htable_t, &filter, NULL);
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
-    m1 = new_add_map(&add_map[0]);
-    add_server[0].maps = GET_ARG(m1, "map");
-    amxc_var_take_it(add_server[0].maps); // hack to reuse new_add_map for new_add_server
-    amxc_var_delete(&m1);
-    s1 = new_add_server(&add_server[0]);
+    m1 = new_add_map("server-1", "map-1", 60, 0, 17, "192.168.0.228", &filter); // hack to reuse new_add_map for new_add_server
 
     print_message("disable 'PCP.Client.client-1'\n");
     amxd_trans_init(&trans);
@@ -396,8 +373,8 @@ void test_change_client(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
-    expect_check(unit_tests_delete_pinhole, args, pinhole_equal_check, p1_b);
+    expect_ut_remove_server("server-1");
+    expect_ut_delete_pinhole("map-1");
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Disabled");
@@ -408,51 +385,33 @@ void test_change_client(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_check(unit_tests_add_server, args, server_equal_check, s1);
-    expect_check(unit_tests_set_pinhole, args, pinhole_equal_check, p1);
+    expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
+    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
 
-    amxc_var_delete(&s1_b);
-    amxc_var_delete(&add_map[0].filters);
-    amxc_var_delete(&add_server[0].maps);
-    amxc_var_delete(&s1);
-    amxc_var_delete(&p1);
-    amxc_var_delete(&p1_b);
+    amxc_var_delete(&m1);
+    amxc_var_clean(&filter);
 }
 
 void test_remove_server(UNUSED void** state) {
     amxd_trans_t trans;
-    amxc_var_t* p1_b = new_delete_pinhole("map-1");
-    amxc_var_t* s1_b = new_remove_server("server-1");
-    nrm_t map[] = {
-        {.id = "server-1", .map_id = "map-1"},
-    };
-    amxc_var_t* m1_b = new_remove_map(&map[0]);
 
     print_message("remove instance 'PCP.Client.client-1.Server.server-1.'\n");
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.");
     amxd_trans_del_inst(&trans, 0, "server-1");
-    expect_check(unit_tests_remove_map, args, map_equal_check, m1_b);
-    expect_check(unit_tests_delete_pinhole, args, pinhole_equal_check, p1_b);
-    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
+    expect_ut_remove_map("server-1", "map-1");
+    expect_ut_delete_pinhole("map-1");
+    expect_ut_remove_server("server-1");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     handle_events();
-
     amxd_trans_clean(&trans);
-    amxc_var_delete(&p1_b);
-    amxc_var_delete(&s1_b);
-    amxc_var_delete(&m1_b);
 }
 
 void test_add_disabled_server_and_then_enable_it(UNUSED void** state) {
     amxd_trans_t trans;
-    nas_t add_server[] = {
-        {.clientid = "client-1", .id = "server-2", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
-    };
-    amxc_var_t* s1 = new_add_server(&add_server[0]);
 
     print_message("add instance of 'PCP.Client.client-1.Server.' with parameter 'Enable == false'\n");
     amxd_trans_init(&trans);
@@ -469,22 +428,14 @@ void test_add_disabled_server_and_then_enable_it(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-2.");
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
-    expect_check(unit_tests_add_server, args, server_equal_check, s1);
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
     handle_events();
     amxd_trans_clean(&trans);
-
-    amxd_trans_clean(&trans);
-    amxc_var_delete(&s1);
 }
 
 void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_t trans;
     amxd_object_t* client = NULL;
-    amxc_var_t* s1_b = new_remove_server("server-2");
-    nas_t add_server[] = {
-        {.clientid = "client-1", .id = "server-2", .ip_address = "2a00:1450:4007:816::200e", .port = 5351},
-    };
-    amxc_var_t* s1 = NULL;
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
 
@@ -510,7 +461,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
-    expect_check(unit_tests_remove_server, args, server_equal_check, s1_b);
+    expect_ut_remove_server("server-2");
     handle_events();
     amxd_trans_clean(&trans);
 
@@ -525,8 +476,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
-    s1 = new_add_server(&add_server[0]);
-    expect_check(unit_tests_add_server, args, server_equal_check, s1);
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
     handle_events();
     amxd_trans_clean(&trans);
 
@@ -540,7 +490,4 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     handle_events();
     amxd_trans_clean(&trans);
-
-    amxc_var_delete(&s1);
-    amxc_var_delete(&s1_b);
 }
