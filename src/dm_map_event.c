@@ -321,7 +321,7 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
             const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
             const char* interface = object_da_string(client_obj, "WANInterface");
             uint32_t internal_port = amxd_object_get_value(uint32_t, obj, "InternalPort", NULL);
-            int protocol = amxd_object_get_value(uint32_t, obj, "ProtocolNumber", NULL);
+            int protocol = amxd_object_get_value(int32_t, obj, "ProtocolNumber", NULL);
             bool retval = false;
 
             retval = open_firewall(mid, internal_ip, internal_port, protocol, interface);

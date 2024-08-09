@@ -110,7 +110,9 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ThirdPartyAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent int32 ProtocolNumber = -1;
+            %persistent int32 ProtocolNumber = -1 {
+                on action validate call check_range { min = -1, max = 255 };
+            }
 
             /**
              * Under certain conditions, the PCP Client can create a PCP mapping on behalf of another device, by using the THIRD_PARTY option, as specified in [Section 7.3/RFC6887].
