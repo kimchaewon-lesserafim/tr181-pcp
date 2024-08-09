@@ -1,3 +1,9 @@
+tr181-pcp (0.10.2) unstable; urgency=medium
+
+  * Remote Create rule not correctly configured under Firewall
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 09 Aug 2024 12:46:26 +0000
+
 tr181-pcp (0.10.1) unstable; urgency=medium
 
   * Better shutdown script
