@@ -267,43 +267,15 @@ static void timeout_cb(UNUSED amxp_timer_t* const timer, void* data) {
     handle_pcp_events_and_start_timer(s);
 }
 
-static server_t* add_to_event_loop(server_t* s) {
-    amxc_var_t args;
-    amxc_var_t ret;
-    int rv = -1;
+static void modpcp_read_handler(UNUSED int fd, void* priv) {
+    server_t* s = (server_t*) priv;
 
-    amxc_var_init(&args);
-    amxc_var_init(&ret);
-
-    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_key(fd_t, &args, "fd", pcp_get_socket(s->pcp_ctx));
-    amxc_var_add_key(cstring_t, &args, "id", amxc_htable_it_get_key(&s->it));
-
-    rv = amxm_execute_function(NULL, "core", "event-loop-add-fd", &args, &ret);
-    when_false_trace(rv == 0, exit, ERROR, "Failed to add fd to event loop");
-
-exit:
-    amxc_var_clean(&args);
-    amxc_var_clean(&ret);
-    return s;
-}
-
-static int modpcp_read_handler(UNUSED const char* function_name,
-                               amxc_var_t* args,
-                               UNUSED amxc_var_t* ret) {
-    const char* sid = GETP_CHAR(args, "id");
-    server_t* s = NULL;
-
-    when_str_empty_trace(sid, exit, ERROR, "Missing server id");
-
-    s = find_server_by_id(sid);
-
-    when_null_trace(s, exit, ERROR, "No server[%s] found", sid);
+    when_null_trace(s, exit, ERROR, "No server");
 
     handle_pcp_events_and_start_timer(s);
 
 exit:
-    return 0;
+    return;
 }
 
 static const char* state_of(pcp_fstate_e e) {
@@ -470,7 +442,7 @@ static int modpcp_server_add(UNUSED const char* function_name,
 
     pcp_set_flow_change_cb(s->pcp_ctx, flow_change_notify, s);
 
-    add_to_event_loop(s);
+    amxp_connection_add(pcp_get_socket(s->pcp_ctx), modpcp_read_handler, NULL, AMXP_CONNECTION_CUSTOM, s);
 
     if(amxc_htable_get_first(&s->maps) != NULL) { // otherwise pcp_pulse returns timeout 0 and we stuck in amxp_timer loop
         handle_pcp_events_and_start_timer(s);
@@ -480,30 +452,19 @@ exit:
     return 0;
 }
 
-static void remove_from_event_loop(server_t* s) {
-    amxc_var_t args;
-    amxc_var_t ret;
-
-    amxc_var_init(&args);
-    amxc_var_init(&ret);
-
-    amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_key(cstring_t, &args, "id", amxc_htable_it_get_key(&s->it));
-    amxm_execute_function(NULL, "core", "event-loop-add-fd", &args, &ret);
-
-    amxc_var_clean(&args);
-    amxc_var_clean(&ret);
-}
-
 static void server_it_delete(UNUSED const char* key, amxc_htable_it_t* it) {
     server_t* s = amxc_container_of(it, server_t, it);
+    int fd = -1;
+
+    fd = pcp_get_socket(s->pcp_ctx);
 
     // send PCP message with lifetime set to 0
     pcp_terminate(s->pcp_ctx, CLOSE_FLOWS);
+
     free(s->pcp_ctx);
     s->pcp_ctx = NULL;
 
-    remove_from_event_loop(s);
+    amxp_connection_remove(fd);
     amxp_timer_delete(&s->timer);
     amxc_htable_clean(&s->maps, map_it_delete);
     amxc_htable_it_clean(&s->it, NULL);
@@ -584,7 +545,6 @@ static AMXM_CONSTRUCTOR module_init(void) {
     rv = 0;
     rv |= amxm_module_add_function(mod, "map-add", modpcp_map_add);
     rv |= amxm_module_add_function(mod, "map-remove", modpcp_map_remove);
-    rv |= amxm_module_add_function(mod, "read-handler", modpcp_read_handler);
     rv |= amxm_module_add_function(mod, "server-add", modpcp_server_add);
     rv |= amxm_module_add_function(mod, "server-remove", modpcp_server_remove);
     rv |= amxm_module_add_function(mod, "supported-versions", modpcp_supported_versions);

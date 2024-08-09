@@ -165,7 +165,6 @@ static AMXM_CONSTRUCTOR module_start(void) {
     function_t function[] = {
         {"map-add", dummy_map_add},
         {"map-remove", dummy_map_remove},
-        {"read-handler", dummy_not_implemented},
         {"server-add", dummy_server_add},
         {"server-remove", dummy_server_remove},
         {"supported-versions", dummy_supported_versions},
