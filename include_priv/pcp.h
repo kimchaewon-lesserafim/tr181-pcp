@@ -165,7 +165,7 @@ void nslookup(server_t* server, const char* nameoraddress);
 void nslookup_cb(server_t* server);
 void nslookup_cancel(server_t* server);
 
-bool open_firewall(
+bool open_or_update_firewall(
     const char* id,
     const char* internal_ip,
     uint32_t internal_port,

@@ -74,33 +74,36 @@
 
 #include "mock.h"
 
-#define COMPARE(DBG, VAL_A, VAL_B) do { \
-        amxc_var_t* a = (amxc_var_t*) VAL_A; \
-        amxc_var_t* b = (amxc_var_t*) VAL_B; \
-        int result = -1; \
-        print_message("<" DBG " from plugin>\n"); \
-        amxc_var_dump(a, 1); \
-        print_message("<" DBG " from unit test>\n"); \
-        amxc_var_dump(b, 1); \
-        if((amxc_var_compare(a, b, &result) != 0) || \
-           (result != 0)) { \
-            return 0; \
-        } \
-} while(0);
+static bool compare_amxc_variant(const char* id, const LargestIntegralType value, const LargestIntegralType check_value_data) {
+    amxc_var_t* a = (amxc_var_t*) value;
+    amxc_var_t* b = (amxc_var_t*) check_value_data;
+    int result = -1;
+
+    if((amxc_var_compare(a, b, &result) != 0) ||
+       (result != 0)) {
+        print_message("<%s from plugin>\n", id);
+        amxc_var_dump(a, 1);
+        print_message("<%s from unit test>\n", id);
+        amxc_var_dump(b, 1);
+        result = 0;
+    } else {
+        result = 1;
+    }
+
+    amxc_var_delete(&b);
+    return result;
+}
 
 int pinhole_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data) {
-    COMPARE("firewall pinhole", value, check_value_data);
-    return 1;
+    return compare_amxc_variant("pinhole", value, check_value_data);
 }
 
 int server_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data) {
-    COMPARE("pcp server", value, check_value_data);
-    return 1;
+    return compare_amxc_variant("server", value, check_value_data);
 }
 
 int map_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data) {
-    COMPARE("pcp map", value, check_value_data);
-    return 1;
+    return compare_amxc_variant("map", value, check_value_data);
 }
 
 int unit_tests_set_pinhole(UNUSED const char* function_name,
@@ -145,17 +148,17 @@ int unit_tests_remove_map(UNUSED const char* function_name,
     return 0;
 }
 
-amxc_var_t* new_set_pinhole(nsp_t* ctx) {
+amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const char* interface, const char* dest, const char* origin, int protocol) {
     amxc_var_t* var = NULL;
     amxc_var_new(&var);
     amxc_var_set_type(var, AMXC_VAR_ID_HTABLE);
-    amxc_var_add_key(cstring_t, var, "id", ctx->id);
-    amxc_var_add_key(cstring_t, var, "interface", ctx->interface);
-    amxc_var_add_key(int32_t, var, "protocol", ctx->protocol);
-    amxc_var_add_key(bool, var, "enable", ctx->enable);
-    amxc_var_add_key(uint32_t, var, "destination_port", ctx->destination_port);
-    amxc_var_add_key(cstring_t, var, "origin", ctx->origin);
-    amxc_var_add_key(cstring_t, var, "internal_client", ctx->internal_client);
+    amxc_var_add_key(cstring_t, var, "id", id);
+    amxc_var_add_key(cstring_t, var, "interface", interface);
+    amxc_var_add_key(int32_t, var, "protocol", protocol);
+    amxc_var_add_key(bool, var, "enable", enable);
+    amxc_var_add_key(uint32_t, var, "destination_port", port);
+    amxc_var_add_key(cstring_t, var, "origin", origin);
+    amxc_var_add_key(cstring_t, var, "internal_client", dest);
     return var;
 }
 
@@ -167,20 +170,20 @@ amxc_var_t* new_delete_pinhole(const char* id) {
     return var;
 }
 
-amxc_var_t* new_add_server(nas_t* ctx) {
+amxc_var_t* new_add_server(const char* client, const char* server, const char* ip, uint32_t port, amxc_var_t* map) {
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
 
     amxc_var_new(&var);
     amxc_var_set_type(var, AMXC_VAR_ID_HTABLE);
 
-    amxc_var_add_key(amxc_llist_t, var, "map", amxc_var_constcast(amxc_llist_t, ctx->maps));
+    amxc_var_add_key(amxc_llist_t, var, "map", amxc_var_constcast(amxc_llist_t, map));
 
     subvar = amxc_var_add_key(amxc_htable_t, var, "server", NULL);
-    amxc_var_add_key(cstring_t, subvar, "client-id", ctx->clientid);
-    amxc_var_add_key(cstring_t, subvar, "id", ctx->id);
-    amxc_var_add_key(cstring_t, subvar, "ipaddress", ctx->ip_address);
-    amxc_var_add_key(uint32_t, subvar, "port", ctx->port);
+    amxc_var_add_key(cstring_t, subvar, "client-id", client);
+    amxc_var_add_key(cstring_t, subvar, "id", server);
+    amxc_var_add_key(cstring_t, subvar, "ipaddress", ip);
+    amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(uint32_t, subvar, "version", 2);
 
     return var;
@@ -196,7 +199,7 @@ amxc_var_t* new_remove_server(const char* id) {
     return var;
 }
 
-amxc_var_t* new_add_map(nam_t* ctx) {
+amxc_var_t* new_add_map(const char* server, const char* map, uint32_t lifetime, uint32_t port, int32_t protocol, const char* third_party_address, amxc_var_t* filter) {
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
 
@@ -205,28 +208,28 @@ amxc_var_t* new_add_map(nam_t* ctx) {
 
     subvar = amxc_var_add_key(amxc_llist_t, var, "map", NULL);
     subvar = amxc_var_add(amxc_htable_t, subvar, NULL);
-    amxc_var_add_key(amxc_llist_t, subvar, "filter", amxc_var_constcast(amxc_llist_t, ctx->filters));
-    amxc_var_add_key(cstring_t, subvar, "id", ctx->mapid);
-    amxc_var_add_key(uint32_t, subvar, "lifetime", ctx->lifetime);
-    amxc_var_add_key(uint32_t, subvar, "port", ctx->port);
-    amxc_var_add_key(int32_t, subvar, "protocol", ctx->protocol);
-    amxc_var_add_key(cstring_t, subvar, "thirdparty_address", ctx->third_party_address);
+    amxc_var_add_key(amxc_llist_t, subvar, "filter", amxc_var_constcast(amxc_llist_t, filter));
+    amxc_var_add_key(cstring_t, subvar, "id", map);
+    amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
+    amxc_var_add_key(uint32_t, subvar, "port", port);
+    amxc_var_add_key(int32_t, subvar, "protocol", protocol);
+    amxc_var_add_key(cstring_t, subvar, "thirdparty_address", third_party_address);
 
     subvar = amxc_var_add_key(amxc_htable_t, var, "server", NULL);
-    amxc_var_add_key(cstring_t, subvar, "id", ctx->id);
+    amxc_var_add_key(cstring_t, subvar, "id", server);
 
     return var;
 }
 
-amxc_var_t* new_remove_map(nrm_t* ctx) {
+amxc_var_t* new_remove_map(const char* server, const char* map) {
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
     amxc_var_new(&var);
     amxc_var_set_type(var, AMXC_VAR_ID_HTABLE);
     subvar = amxc_var_add_key(amxc_htable_t, var, "server", NULL);
-    amxc_var_add_key(cstring_t, subvar, "id", ctx->id);
+    amxc_var_add_key(cstring_t, subvar, "id", server);
     subvar = amxc_var_add_key(amxc_llist_t, var, "map", NULL);
     subvar = amxc_var_add(amxc_htable_t, subvar, NULL);
-    amxc_var_add_key(cstring_t, subvar, "id", ctx->map_id);
+    amxc_var_add_key(cstring_t, subvar, "id", map);
     return var;
 }
