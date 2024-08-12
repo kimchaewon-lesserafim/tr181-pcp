@@ -96,7 +96,7 @@ amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const ch
 amxc_var_t* new_delete_pinhole(const char* id);
 amxc_var_t* new_add_server(const char* client, const char* server, const char* ip, uint32_t port, amxc_var_t* map);
 amxc_var_t* new_remove_server(const char* name);
-amxc_var_t* new_add_map(const char* server, const char* map, uint32_t lifetime, uint32_t port, int32_t protocol, const char* third_party_address, amxc_var_t* filter);
+amxc_var_t* new_add_map(const char* server, const char* map, uint32_t port, int32_t protocol, const char* third_party_address, amxc_var_t* filter);
 amxc_var_t* new_remove_map(const char* server, const char* map);
 
 #endif // __COMMON_MOCK_H__

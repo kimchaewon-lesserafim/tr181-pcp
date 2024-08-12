@@ -101,6 +101,10 @@ void _inboundmapping_changed(const char* const sig_name,
                              const amxc_var_t* const data,
                              void* const priv);
 
+void _lifetime_changed(const char* const sig_name,
+                       const amxc_var_t* const data,
+                       void* const priv);
+
 void _filter_added(const char* const sig_name,
                    const amxc_var_t* const data,
                    void* const priv);

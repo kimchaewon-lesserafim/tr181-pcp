@@ -61,6 +61,8 @@
             /**
              * Determines the time to live, in seconds, of this Inbound Mapping lease, i.e. the remaining time before this port mapping expires.
              * A value of 0 means that the port mapping is permanent (referred to as a static mapping in [RFC6887]).
+             * When a dynamic Inbound Mapping lease expires, the CPE MUST automatically delete the corresponding InboundMapping table entry.
+             * Value Change Notification requests for this parameter MAY be denied.
              * @version 1.0
              */
             %persistent uint32 Lifetime = 0;
@@ -214,13 +216,16 @@
     on event "dm:object-changed" call inboundmapping_changed
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.$" &&
                 (contains("parameters.Enable") ||
-                 contains("parameters.Lifetime") ||
                  contains("parameters.SuggestedExternalIPAddress") ||
                  contains("parameters.SuggestedExternalPort") ||
                  contains("parameters.SuggestedExternalPortEndRange") ||
                  contains("parameters.InternalPort") ||
                  contains("parameters.ProtocolNumber") ||
                  contains("parameters.ThirdPartyAddress"))';
+
+    on event "dm:object-changed" call lifetime_changed
+        filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.$" &&
+                contains("parameters.Lifetime")';
 
     on event "dm:instance-added" call filter_added
         filter 'path matches "PCP\.Client\.[0-9]+\.Server\.[0-9]+\.InboundMapping\.[0-9]+\.Filter\.$"';

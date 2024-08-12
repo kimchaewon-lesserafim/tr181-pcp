@@ -101,9 +101,13 @@ static void load_mod_core(void) {
 static bool load_mod_pcp(void) {
     amxm_shared_object_t* so = NULL;
     const char* path = GETP_CHAR(get_config(), "modules.mod-pcp");
+    char* lifetime = NULL;
     int rv = -1;
 
     SAH_TRACEZ_NOTICE(ME, "Load module[%s]", path);
+
+    lifetime = amxc_var_dyncast(cstring_t, GET_ARG(get_config(), "pcp_map_request_lifetime"));
+    setenv("MAP_REQUEST_LIFETIME", lifetime != NULL ? lifetime : "0", 0);
 
     rv = amxm_so_open(&so, "pcp", path);
     if(rv != 0) {
@@ -112,6 +116,7 @@ static bool load_mod_pcp(void) {
     }
 
 exit:
+    free(lifetime);
     return rv == 0;
 }
 

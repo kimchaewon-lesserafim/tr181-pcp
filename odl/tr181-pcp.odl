@@ -33,6 +33,8 @@
         "mod-pcp" = "/usr/lib/amx/tr181-pcp/modules/mod-pcp-libpcp.so",
         "mod-firewall" = "/usr/lib/amx/modules/mod-fw-amx.so"
     };
+
+    pcp_map_request_lifetime = 300; // lifetime value in MAP request in seconds, value should be between 120sec and 24hrs
 }
 
 import "${name}.so" as pcp;
