@@ -139,6 +139,7 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
     amxo_resolver_ftab_add(g_parser, "inboundmapping_added", AMXO_FUNC(_inboundmapping_added));
     amxo_resolver_ftab_add(g_parser, "inboundmapping_changed", AMXO_FUNC(_inboundmapping_changed));
     amxo_resolver_ftab_add(g_parser, "inboundmapping_destroy", AMXO_FUNC(_inboundmapping_destroy));
+    amxo_resolver_ftab_add(g_parser, "lifetime_changed", AMXO_FUNC(_lifetime_changed));
     amxo_resolver_ftab_add(g_parser, "filter_added", AMXO_FUNC(_filter_added));
     amxo_resolver_ftab_add(g_parser, "filter_changed", AMXO_FUNC(_filter_changed));
     amxo_resolver_ftab_add(g_parser, "enable_changed", AMXO_FUNC(_enable_changed));

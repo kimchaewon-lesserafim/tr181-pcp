@@ -145,6 +145,8 @@ typedef struct {
 
 typedef struct {
     bool firewall_opened;
+    amxp_timer_t* timer; // for lifetime
+    amxd_object_t* obj;
 } inmap_t;
 
 static inline const char* name(amxd_object_t* obj) {

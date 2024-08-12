@@ -80,7 +80,7 @@ static void call_mod_unit_test(const char* function, amxc_var_t* args) {
     amxc_var_clean(&ret);
 }
 
-static void enable_map(void) {
+static void enable_map(const char* mid) {
     amxc_var_t args;
     amxc_var_t ret;
     int rv = -1;
@@ -93,7 +93,7 @@ static void enable_map(void) {
     // hardcoded for now
     amxc_var_add_key(cstring_t, &args, "client-id", "client-1");
     amxc_var_add_key(cstring_t, &args, "server-id", "server-1");
-    amxc_var_add_key(cstring_t, &args, "map-id", "map-1");
+    amxc_var_add_key(cstring_t, &args, "map-id", mid != NULL ? mid : "map-1");
     amxc_var_add_key(cstring_t, &args, "status", "Enabled");
     amxc_var_add_key(cstring_t, &args, "external-ip", "0.0.0.0");
     amxc_var_add_key(uint32_t, &args, "external-port", 9000);
@@ -109,7 +109,7 @@ static int dummy_map_add(UNUSED const char* function_name,
                          amxc_var_t* args,
                          UNUSED amxc_var_t* ret) {
     call_mod_unit_test("pcp_add_map", args);
-    enable_map();
+    enable_map(GETP_CHAR(args, "map.0.id"));
     return 0;
 }
 
@@ -124,7 +124,7 @@ static int dummy_server_add(UNUSED const char* function_name,
                             amxc_var_t* args,
                             UNUSED amxc_var_t* ret) {
     call_mod_unit_test("pcp_add_server", args);
-    enable_map();
+    enable_map(NULL);
     return 0;
 }
 

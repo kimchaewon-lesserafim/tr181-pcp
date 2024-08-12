@@ -76,6 +76,7 @@
 #include <amxm/amxm.h>
 #include <amxut/amxut_bus.h>
 #include <amxut/amxut_dm.h>
+#include <amxut/amxut_timer.h>
 
 #include "dm_pcp.h"
 #include "pcp.h"
@@ -95,8 +96,8 @@ static amxo_parser_t* parser = NULL;
         expect_check(unit_tests_remove_server, args, server_equal_check, __var); \
 } while(0);
 
-#define expect_ut_add_map(SID, MID, LIFETIME, PORT, PROTOCOL, DEST, FILTER) do { \
-        amxc_var_t* __var = new_add_map(SID, MID, LIFETIME, PORT, PROTOCOL, DEST, FILTER); \
+#define expect_ut_add_map(SID, MID, PORT, PROTOCOL, DEST, FILTER) do { \
+        amxc_var_t* __var = new_add_map(SID, MID, PORT, PROTOCOL, DEST, FILTER); \
         expect_check(unit_tests_add_map, args, map_equal_check, __var); \
 } while(0);
 
@@ -191,7 +192,7 @@ void test_add_inboundmapping(UNUSED void** state) {
     amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.0.228");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 0, -1, "192.168.0.228", NULL);
+    expect_ut_add_map("server-1", "map-1", 0, -1, "192.168.0.228", NULL);
     expect_ut_set_pinhole("map-1", 0, "192.168.0.228", -1);
     handle_events();
 
@@ -206,7 +207,7 @@ void test_inmap_change_protocol(UNUSED void** state) {
     amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 17);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 0, 17, "192.168.0.228", NULL);
+    expect_ut_add_map("server-1", "map-1", 0, 17, "192.168.0.228", NULL);
     expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 }
@@ -233,7 +234,7 @@ void test_add_filter(UNUSED void** state) {
     amxd_trans_add_inst(&trans, 0, "filter-1");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 0, 17, "192.168.0.228", &filter);
+    expect_ut_add_map("server-1", "map-1", 0, 17, "192.168.0.228", &filter);
     expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
@@ -263,7 +264,7 @@ void test_change_filter(UNUSED void** state) {
     amxd_trans_set_value(uint32_t, &trans, "PrefixLength", 24);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 0, 17, "192.168.0.228", &filter);
+    expect_ut_add_map("server-1", "map-1", 0, 17, "192.168.0.228", &filter);
     expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
     handle_events();
 
@@ -288,14 +289,13 @@ void test_change_inboundmapping(UNUSED void** state) {
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
 
-    print_message("change parameter Lifetime of 'PCP.Client.client-1.Server.server-1.InboundMapping.map-1'\n");
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1");
-    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 60);
+    amxd_trans_set_value(uint32_t, &trans, "InternalPort", 6000);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 60, 0, 17, "192.168.0.228", &filter);
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    expect_ut_add_map("server-1", "map-1", 6000, 17, "192.168.0.228", &filter);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -319,7 +319,7 @@ void test_change_server(UNUSED void** state) {
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
-    m1 = new_add_map("server-1", "map-1", 60, 0, 17, "192.168.0.228", &filter); // hack to reuse new_add_map for new_add_server
+    m1 = new_add_map("server-1", "map-1", 6000, 17, "192.168.0.228", &filter); // hack to reuse new_add_map for new_add_server
 
     print_message("disable 'PCP.Client.client-1.Server.server-1'\n");
     amxd_trans_init(&trans);
@@ -340,7 +340,7 @@ void test_change_server(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -365,7 +365,7 @@ void test_change_client(UNUSED void** state) {
     amxc_var_add_key(cstring_t, f1, "ipaddress", "");
     amxc_var_add_key(uint32_t, f1, "port", 0);
     amxc_var_add_key(uint32_t, f1, "prefix", 24);
-    m1 = new_add_map("server-1", "map-1", 60, 0, 17, "192.168.0.228", &filter); // hack to reuse new_add_map for new_add_server
+    m1 = new_add_map("server-1", "map-1", 6000, 17, "192.168.0.228", &filter); // hack to reuse new_add_map for new_add_server
 
     print_message("disable 'PCP.Client.client-1'\n");
     amxd_trans_init(&trans);
@@ -386,13 +386,48 @@ void test_change_client(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
 
     amxc_var_delete(&m1);
     amxc_var_clean(&filter);
+}
+
+void test_lifetime_expires(UNUSED void** state) {
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
+    amxd_trans_add_inst(&trans, 0, "map-99");
+    amxd_trans_set_value(bool, &trans, "Enable", true);
+    amxd_trans_set_value(uint32_t, &trans, "ProtocolNumber", 17);
+    amxd_trans_set_value(uint32_t, &trans, "InternalPort", 7000);
+    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 0);
+    amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.1.100");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    amxd_trans_clean(&trans);
+    expect_ut_add_map("server-1", "map-99", 7000, 17, "192.168.1.100", NULL);
+    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 17);
+    handle_events();
+
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99", "Status", "Enabled");
+
+    amxut_timer_go_to_future_ms(60000); // to show lifetime 0 is static so never removed
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99");
+    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 10);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    amxd_trans_clean(&trans);
+    handle_events();
+
+    amxut_timer_go_to_future_ms(9999);
+
+    expect_ut_remove_map("server-1", "map-99");
+    expect_ut_delete_pinhole("map-99");
+    amxut_timer_go_to_future_ms(2); // at this point Lifetime expired (10 sec < 9999 ms + 2 ms)
 }
 
 void test_remove_server(UNUSED void** state) {

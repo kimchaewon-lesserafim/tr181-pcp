@@ -101,6 +101,7 @@ typedef struct {
 
 static amxm_module_t* mod = NULL;
 static amxc_htable_t servers;    // list of server_t
+static uint32_t lifetime = 0;
 
 static void map_it_delete(UNUSED const char* key, amxc_htable_it_t* it) {
     map_t* m = (map_t*) amxc_container_of(it, map_t, it);
@@ -193,18 +194,40 @@ exit:
     return rv;
 }
 
+static void set_lifetime_once(void) {
+    if(lifetime == 0) {
+        const char* env = getenv("MAP_REQUEST_LIFETIME");
+
+        if(env != NULL) {
+            lifetime = atoi(env);
+        }
+
+        // rfc6887 says Lifetime should have a minimum of 120 seconds and a maximum value 24 hours
+        if(lifetime < 120) {
+            lifetime = 120;
+            SAH_TRACEZ_WARNING(ME, "Lifetime too small, using %d", lifetime);
+        } else if(lifetime > 24 * 60 * 60) {
+            lifetime = 24 * 60 * 60;
+            SAH_TRACEZ_WARNING(ME, "Lifetime too big, using %d", lifetime);
+        } else {
+            lifetime = 5 * 60;
+            SAH_TRACEZ_INFO(ME, "Using default Lifetime %d", lifetime);
+        }
+    }
+}
+
 static bool add_map(server_t* s, map_t* m, amxc_var_t* args) {
     int32_t protocol = GETP_INT32(args, "protocol");
-    uint32_t lifetime = GETP_UINT32(args, "lifetime");
     amxc_var_t* var = GETP_ARG(args, "port");
     const char* thirdparty_addr = GETP_CHAR(args, "thirdparty_address");
-    const char* hostname = "0.0.0.0"; // todo ?
     struct sockaddr_storage sa;
     bool rv = false;
 
+    set_lifetime_once();
+
     when_false_trace((0 == amxc_var_cast(var, AMXC_VAR_ID_CSTRING)), exit, ERROR, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
 
-    sock_pton(hostname, GETP_CHAR(var, NULL), (struct sockaddr*) &sa);
+    sock_pton("0.0.0.0", GETP_CHAR(var, NULL), (struct sockaddr*) &sa);
     m->flow = pcp_new_flow(s->pcp_ctx,
                            (struct sockaddr*) &sa,
                            NULL,

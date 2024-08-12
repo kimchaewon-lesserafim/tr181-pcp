@@ -92,14 +92,12 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
     amxc_var_t* var = (amxc_var_t*) priv;
     amxc_var_t* subvar = NULL;
     amxc_var_t* subsubvar = NULL;
-    uint32_t lifetime = amxd_object_get_value(uint32_t, instance, "Lifetime", NULL);
     uint32_t port = amxd_object_get_value(uint32_t, instance, "InternalPort", NULL);
     int32_t protocol = amxd_object_get_value(int32_t, instance, "ProtocolNumber", NULL);
     const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
 
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
     amxc_var_add_key(cstring_t, subvar, "id", name(instance));
-    amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
     if(!string_empty(thirdparty_address)) {
@@ -188,11 +186,54 @@ exit:
     amxc_var_clean(&ret);
 }
 
+static void lifetime_expired(UNUSED amxp_timer_t* timer, void* priv) {
+    amxd_object_t* obj = (amxd_object_t*) priv;
+    amxd_trans_t trans;
+    int rv = amxd_status_unknown_error;
+
+    when_null(obj, exit);
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_object(&trans, obj);
+    amxd_trans_select_pathf(&trans, ".^");
+    amxd_trans_del_inst(&trans, amxd_object_get_index(obj), NULL);
+    rv = amxd_trans_apply(&trans, get_dm());
+    if(rv != amxd_status_ok) {
+        SAH_TRACEZ_ERROR(ME, "Transaction failed: %d", rv);
+    }
+    amxd_trans_clean(&trans);
+
+exit:
+    return;
+}
+
+static void map_set_lifetime(inmap_t* map) {
+    uint32_t lifetime = amxd_object_get_value(uint32_t, map->obj, "Lifetime", NULL);
+
+    if(lifetime > 0) { // similar to Firewall LeaseDuration, start timer as soon as instance is added
+        amxp_timer_start(map->timer, lifetime * 1000);
+        amxd_object_set_attr(map->obj, amxd_oattr_persistent, false);
+    } else {
+        amxp_timer_stop(map->timer);
+        amxd_object_set_attr(map->obj, amxd_oattr_persistent, true);
+    }
+}
+
 inmap_t* new_inboundmapping(amxd_object_t* obj) {
-    inmap_t* map = calloc(1, sizeof(inmap_t));
+    inmap_t* map = NULL;
+
+    map = calloc(1, sizeof(inmap_t));
     when_null(map, exit);
+
+    map->obj = obj;
+
+    amxp_timer_new(&map->timer, lifetime_expired, obj);
+
+    map_set_lifetime(map);
+
     free(obj->priv);
     obj->priv = map;
+
 exit:
     return map;
 }
@@ -219,6 +260,17 @@ void _inboundmapping_changed(UNUSED const char* const sig_name,
     } else {
         add_inboundmapping(obj);
     }
+}
+
+void _lifetime_changed(UNUSED const char* const sig_name,
+                       const amxc_var_t* const data,
+                       UNUSED void* const priv) {
+    amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
+    when_null(obj, exit);
+    when_null(obj->priv, exit);
+    map_set_lifetime((inmap_t*) obj->priv);
+exit:
+    return;
 }
 
 void _filter_added(UNUSED const char* const sig_name,
@@ -259,7 +311,11 @@ amxd_status_t _inboundmapping_destroy(amxd_object_t* obj,
         remove_inboundmapping(obj);
     }
 
-    FREE(obj->priv);
+    if(obj->priv != NULL) {
+        inmap_t* map = (inmap_t*) obj->priv;
+        amxp_timer_delete(&map->timer);
+        FREE(obj->priv);
+    }
 
     status = amxd_status_ok;
 exit:
