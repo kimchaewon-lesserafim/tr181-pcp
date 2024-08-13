@@ -1,3 +1,9 @@
+tr181-pcp (0.10.3) unstable; urgency=medium
+
+  * InboundMapping not removed after lifetime expires
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 13 Aug 2024 12:20:13 +0000
+
 tr181-pcp (0.10.2) unstable; urgency=medium
 
   * Remote Create rule not correctly configured under Firewall
