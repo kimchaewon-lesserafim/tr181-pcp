@@ -77,6 +77,7 @@ void test_change_server(void** state);
 void test_change_client(void** state);
 void test_lifetime_expires(void** state);
 void test_inmap_disabled_doesnt_add_map(void** state);
+void test_inmap_all_protocols(void** state);
 void test_remove_server(void** state);
 void test_add_disabled_server_and_then_enable_it(void** state);
 void test_enable_and_disable_pcp(void** state);
