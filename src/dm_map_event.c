@@ -110,19 +110,47 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
     return 0;
 }
 
-int disable_map(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
-    inmap_t* map = (inmap_t*) obj->priv;
-    when_null(map, exit);
+static void finalize_map_removal(amxd_object_t* obj, bool update_datamodel) {
+    inmap_t* map = NULL;
+
+    if(update_datamodel) {
+        amxd_trans_t trans;
+        int rv = amxd_status_unknown_error;
+
+        amxd_trans_init(&trans);
+        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+        amxd_trans_select_object(&trans, obj);
+        amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", "");
+        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", 0);
+        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPortEndRange", 0);
+        amxd_trans_set_value(cstring_t, &trans, "Status", "Disabled");
+
+        rv = amxd_trans_apply(&trans, get_dm());
+        if(rv != amxd_status_ok) {
+            SAH_TRACEZ_ERROR(ME, "Transaction failed: %d", rv);
+        }
+        amxd_trans_clean(&trans);
+    }
+
+    when_null(obj->priv, exit);
+    map = (inmap_t*) obj->priv;
+
     if(map->firewall_opened) {
         close_firewall(name(obj));
         map->firewall_opened = false;
     }
+
 exit:
-    set_status(obj, DISABLED);
+    return;
+}
+
+int disable_map(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
+    // when server is removed from backend it is not needed to remove individual maps from backend
+    finalize_map_removal(obj, true);
     return 0;
 }
 
-static void add_inboundmapping(amxd_object_t* obj) {
+static void add_or_update_inboundmapping(amxd_object_t* obj) {
     amxd_object_t* server_obj = get_server_by_mapping(obj);
     amxc_var_t args;
     amxc_var_t ret;
@@ -132,6 +160,7 @@ static void add_inboundmapping(amxd_object_t* obj) {
     amxc_var_init(&args);
     amxc_var_init(&ret);
 
+    when_false(amxd_object_get_value(bool, obj, "Enable", NULL), exit);
     when_false(server_is_ready(amxd_object_findf(obj, ".^.^")), exit);
 
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
@@ -150,13 +179,12 @@ exit:
     return;
 }
 
-static void remove_inboundmapping(amxd_object_t* obj) {
+static void remove_inboundmapping(amxd_object_t* obj, bool update_datamodel) {
     amxd_object_t* server_obj = get_server_by_mapping(obj);
     amxc_var_t args;
     amxc_var_t ret;
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
-    inmap_t* map = (inmap_t*) obj->priv;
     const char* mid = name(obj);
     int rv = -1;
 
@@ -176,12 +204,9 @@ static void remove_inboundmapping(amxd_object_t* obj) {
     rv = amxm_execute_function("pcp", "pcp", "map-remove", &args, &ret);
     when_false_trace(rv == 0, exit, ERROR, "Failed to remove inbound mapping");
 
-    if((map != NULL) && map->firewall_opened) {
-        close_firewall(mid);
-        map->firewall_opened = false;
-    }
-
 exit:
+    finalize_map_removal(obj, update_datamodel);
+
     amxc_var_clean(&args);
     amxc_var_clean(&ret);
 }
@@ -245,7 +270,7 @@ void _inboundmapping_added(UNUSED const char* const sig_name,
     amxd_object_t* obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
 
     new_inboundmapping(obj);
-    add_inboundmapping(obj);
+    add_or_update_inboundmapping(obj);
 }
 
 void _inboundmapping_changed(UNUSED const char* const sig_name,
@@ -256,9 +281,9 @@ void _inboundmapping_changed(UNUSED const char* const sig_name,
     bool is_disabling = (enable_var != NULL) && !GET_BOOL(enable_var, NULL);
 
     if(is_disabling) {
-        remove_inboundmapping(obj);
+        remove_inboundmapping(obj, true);
     } else {
-        add_inboundmapping(obj);
+        add_or_update_inboundmapping(obj);
     }
 }
 
@@ -279,7 +304,7 @@ void _filter_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* map_obj = amxd_object_findf(templ, ".^");
 
-    add_inboundmapping(map_obj);
+    add_or_update_inboundmapping(map_obj);
 }
 
 void _filter_changed(UNUSED const char* const sig_name,
@@ -288,7 +313,7 @@ void _filter_changed(UNUSED const char* const sig_name,
     amxd_object_t* filter_obj = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* map_obj = get_mapping_by_filter(filter_obj);
 
-    add_inboundmapping(map_obj);
+    add_or_update_inboundmapping(map_obj);
 }
 
 amxd_status_t _inboundmapping_destroy(amxd_object_t* obj,
@@ -308,7 +333,7 @@ amxd_status_t _inboundmapping_destroy(amxd_object_t* obj,
                      status = amxd_status_ok);
 
     if(amxd_object_get_value(bool, obj, "Enable", NULL)) {
-        remove_inboundmapping(obj);
+        remove_inboundmapping(obj, false);
     }
 
     if(obj->priv != NULL) {
