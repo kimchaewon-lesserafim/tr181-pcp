@@ -88,13 +88,25 @@ static int append_filter(UNUSED amxd_object_t* templ, amxd_object_t* instance, v
     return 0;
 }
 
+static void get_port_and_protocol(amxd_object_t* obj, int* port, int* protocol, int wildcard_value) {
+    *port = amxd_object_get_value(int32_t, obj, "InternalPort", NULL);
+    *protocol = amxd_object_get_value(int32_t, obj, "ProtocolNumber", NULL);
+
+    if(*protocol <= 0) {
+        *protocol = wildcard_value;
+        *port = wildcard_value;
+    }
+}
+
 int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
     amxc_var_t* var = (amxc_var_t*) priv;
     amxc_var_t* subvar = NULL;
     amxc_var_t* subsubvar = NULL;
-    uint32_t port = amxd_object_get_value(uint32_t, instance, "InternalPort", NULL);
-    int32_t protocol = amxd_object_get_value(int32_t, instance, "ProtocolNumber", NULL);
+    int port = 0;
+    int protocol = 0;
     const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
+
+    get_port_and_protocol(instance, &port, &protocol, 0);
 
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
     amxc_var_add_key(cstring_t, subvar, "id", name(instance));
@@ -400,11 +412,13 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
         amxd_object_t* client_obj = get_client_by_server(server_obj);
         const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
         const char* interface = object_da_string(client_obj, "WANInterface");
-        uint32_t internal_port = amxd_object_get_value(uint32_t, obj, "InternalPort", NULL);
-        int protocol = amxd_object_get_value(int32_t, obj, "ProtocolNumber", NULL);
+        int port = 0;
+        int protocol = 0;
         bool retval = false;
 
-        retval = open_or_update_firewall(mid, internal_ip, internal_port, protocol, interface);
+        get_port_and_protocol(obj, &port, &protocol, -1);
+
+        retval = open_or_update_firewall(mid, internal_ip, port, protocol, interface);
         when_false_trace(retval, exit, ERROR, "InboundMapping[%s] failed to %s firewall", mid, map->firewall_opened ? "open" : "update");
         map->firewall_opened = true;
     } else {

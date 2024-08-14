@@ -155,19 +155,25 @@ exit:
 }
 
 // inspired by libpcp's example
-static int sock_pton(const char* hostname, const char* port, struct sockaddr* sa) {
-    struct addrinfo hints;
+static int sock_pton(const char* hostname, int port, struct sockaddr* sa) {
+    struct addrinfo hints = {0};
     struct addrinfo* result = NULL;
     struct addrinfo* rp4 = NULL;
     struct addrinfo* rp6 = NULL;
     int rv = -1;
+    amxc_var_t var;
 
-    memset(&hints, 0, sizeof hints);
+    amxc_var_init(&var);
+    if(port > 0) {
+        amxc_var_set(int32_t, &var, port);
+        when_failed_trace(amxc_var_cast(&var, AMXC_VAR_ID_CSTRING), exit, ERROR, "Failed to convert port %d", port);
+    }
+
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_DGRAM;
     hints.ai_flags = AI_V4MAPPED;
 
-    rv = getaddrinfo(hostname, port, &hints, &result);
+    rv = getaddrinfo(hostname, port > 0 ? GET_CHAR(&var, NULL) : NULL, &hints, &result);
     when_false_trace(rv == 0, exit, ERROR, "Failed to resolve hostname[%s]", hostname);
 
     for(struct addrinfo* rp = result; rp != NULL; rp = rp->ai_next) {
@@ -191,6 +197,7 @@ static int sock_pton(const char* hostname, const char* port, struct sockaddr* sa
     freeaddrinfo(result);
 
 exit:
+    amxc_var_clean(&var);
     return rv;
 }
 
@@ -217,37 +224,25 @@ static void set_lifetime_once(void) {
 }
 
 static bool add_map(server_t* s, map_t* m, amxc_var_t* args) {
-    int32_t protocol = GETP_INT32(args, "protocol");
-    amxc_var_t* var = GETP_ARG(args, "port");
-    const char* thirdparty_addr = GETP_CHAR(args, "thirdparty_address");
+    const char* thirdparty_addr = GET_CHAR(args, "thirdparty_address");
     struct sockaddr_storage sa;
     bool rv = false;
 
     set_lifetime_once();
 
-    when_false_trace((0 == amxc_var_cast(var, AMXC_VAR_ID_CSTRING)), exit, ERROR, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
-
-    sock_pton("0.0.0.0", GETP_CHAR(var, NULL), (struct sockaddr*) &sa);
+    sock_pton("0.0.0.0", GET_INT32(args, "port"), (struct sockaddr*) &sa);
     m->flow = pcp_new_flow(s->pcp_ctx,
                            (struct sockaddr*) &sa,
                            NULL,
                            NULL,
-                           protocol != -1 ? protocol : 0,
+                           GET_INT32(args, "protocol"),
                            lifetime,
                            m);
     when_null_trace(m->flow, exit, ERROR, "Failed to add new flow");
 
-    amxc_var_for_each(filter, GETP_ARG(args, "filter")) {
-        var = GETP_ARG(filter, "port");
-        if(0 != amxc_var_cast(var, AMXC_VAR_ID_CSTRING)) {
-            SAH_TRACEZ_ERROR(ME, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
-            pcp_close_flow(m->flow);
-            pcp_delete_flow(m->flow);
-            m->flow = NULL;
-            goto exit;
-        }
-        sock_pton(GETP_CHAR(filter, "ipaddress"), GETP_CHAR(var, NULL), (struct sockaddr*) &sa);
-        pcp_flow_set_filter_opt(m->flow, (struct sockaddr*) &sa, GETP_INT32(filter, "prefix"));
+    amxc_var_for_each(filter, GET_ARG(args, "filter")) {
+        sock_pton(GET_CHAR(filter, "ipaddress"), GET_INT32(filter, "port"), (struct sockaddr*) &sa);
+        pcp_flow_set_filter_opt(m->flow, (struct sockaddr*) &sa, GET_INT32(filter, "prefix"));
     }
 
     if(!string_empty(thirdparty_addr)) {
@@ -357,7 +352,7 @@ static int modpcp_map_add(UNUSED const char* function_name,
                           UNUSED amxc_var_t* ret) {
     amxc_var_t* map = GETP_ARG(args, "map.0");
     const char* sid = GETP_CHAR(args, "server.id");
-    const char* mid = GETP_CHAR(map, "id");
+    const char* mid = GET_CHAR(map, "id");
     server_t* s = NULL;
     map_t* m = NULL;
 
@@ -431,25 +426,25 @@ static int modpcp_server_add(UNUSED const char* function_name,
     const char* sid = GETP_CHAR(args, "server.id");
     const char* cid = GETP_CHAR(args, "server.client-id");
     const char* hostname = GETP_CHAR(args, "server.ipaddress");
-    amxc_var_t* var = GETP_ARG(args, "server.port");
+    int port = GETP_INT32(args, "server.port");
     struct sockaddr_storage sa;
 
-    when_false_trace(0 == amxc_var_cast(var, AMXC_VAR_ID_CSTRING), exit, ERROR, "Conversion failed for port[%u]", GETP_UINT32(var, NULL));
-
-    SAH_TRACEZ_INFO(ME, "Using server[%s:%s]", hostname, GET_CHAR(var, NULL));
+    SAH_TRACEZ_INFO(ME, "Using server[%s:%d]", hostname, port);
 
     s = calloc(1, sizeof(server_t));
+    when_null(s, exit);
+
     amxc_htable_insert(&servers, sid, &s->it);
     s->pcp_ctx = pcp_init(DISABLE_AUTODISCOVERY, NULL);
     amxp_timer_new(&s->timer, timeout_cb, s);
     amxc_htable_init(&s->maps, 0);
     s->client_id = strdup(cid);
 
-    sock_pton(hostname, GET_CHAR(var, NULL), (struct sockaddr*) &sa);
+    sock_pton(hostname, port, (struct sockaddr*) &sa);
     pcp_add_server(s->pcp_ctx, (struct sockaddr*) &sa, GETP_UINT32(args, "server.version"));
 
-    amxc_var_for_each(map, GETP_ARG(args, "map")) {
-        const char* id = GETP_CHAR(map, "id");
+    amxc_var_for_each(map, GET_ARG(args, "map")) {
+        const char* id = GET_CHAR(map, "id");
         map_t* m = NULL;
 
         m = calloc(1, sizeof(map_t));

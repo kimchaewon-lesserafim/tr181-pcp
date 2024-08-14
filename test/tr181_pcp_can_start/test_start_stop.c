@@ -189,11 +189,13 @@ void test_add_inboundmapping(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
     amxd_trans_add_inst(&trans, 0, "map-1");
     amxd_trans_set_value(bool, &trans, "Enable", true);
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 6);
+    amxd_trans_set_value(uint32_t, &trans, "InternalPort", 9000);
     amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.0.228");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, -1, "192.168.0.228", NULL);
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", -1);
+    expect_ut_add_map("server-1", "map-1", 9000, 6, "192.168.0.228", NULL);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 6);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -207,8 +209,8 @@ void test_inmap_change_protocol(UNUSED void** state) {
     amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 17);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 17, "192.168.0.228", NULL);
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    expect_ut_add_map("server-1", "map-1", 9000, 17, "192.168.0.228", NULL);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17);
     handle_events();
 }
 
@@ -234,8 +236,8 @@ void test_add_filter(UNUSED void** state) {
     amxd_trans_add_inst(&trans, 0, "filter-1");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 17, "192.168.0.228", &filter);
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    expect_ut_add_map("server-1", "map-1", 9000, 17, "192.168.0.228", &filter);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -264,8 +266,8 @@ void test_change_filter(UNUSED void** state) {
     amxd_trans_set_value(uint32_t, &trans, "PrefixLength", 24);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
-    expect_ut_add_map("server-1", "map-1", 0, 17, "192.168.0.228", &filter);
-    expect_ut_set_pinhole("map-1", 0, "192.168.0.228", 17);
+    expect_ut_add_map("server-1", "map-1", 9000, 17, "192.168.0.228", &filter);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -402,7 +404,7 @@ void test_lifetime_expires(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
     amxd_trans_add_inst(&trans, 0, "map-99");
     amxd_trans_set_value(bool, &trans, "Enable", true);
-    amxd_trans_set_value(uint32_t, &trans, "ProtocolNumber", 17);
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 17);
     amxd_trans_set_value(uint32_t, &trans, "InternalPort", 7000);
     amxd_trans_set_value(uint32_t, &trans, "Lifetime", 0);
     amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.1.100");
@@ -440,7 +442,7 @@ void test_inmap_disabled_doesnt_add_map(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
     amxd_trans_add_inst(&trans, 0, "map-100");
     amxd_trans_set_value(bool, &trans, "Enable", false);
-    amxd_trans_set_value(uint32_t, &trans, "ProtocolNumber", 17);
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 17);
     amxd_trans_set_value(uint32_t, &trans, "InternalPort", 7000);
     amxd_trans_set_value(uint32_t, &trans, "Lifetime", 0);
     amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.1.100");
@@ -511,6 +513,44 @@ void test_inmap_disabled_doesnt_add_map(UNUSED void** state) {
 
     amxc_var_delete(&m1);
     amxc_var_clean(&filter);
+}
+
+void test_inmap_all_protocols(UNUSED void** state) {
+    amxd_trans_t trans;
+
+    amxd_trans_init(&trans);
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
+    amxd_trans_add_inst(&trans, 0, "map-99");
+    amxd_trans_set_value(bool, &trans, "Enable", true);
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", -1);
+    amxd_trans_set_value(uint32_t, &trans, "InternalPort", 7000); // configure something > 1
+    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 0);
+    amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.1.100");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    amxd_trans_clean(&trans);
+    expect_ut_add_map("server-1", "map-99", 0, 0, "192.168.1.100", NULL); // check that protocol and internal port are zero
+    expect_ut_set_pinhole("map-99", -1, "192.168.1.100", -1);
+    handle_events();
+
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99", "Status", "Enabled");
+
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99");
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 6);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    amxd_trans_clean(&trans);
+    expect_ut_add_map("server-1", "map-99", 7000, 6, "192.168.1.100", NULL);
+    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 6);
+    handle_events();
+
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99", "Status", "Enabled");
+
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping");
+    amxd_trans_del_inst(&trans, 0, "map-99");
+    expect_ut_remove_map("server-1", "map-99");
+    expect_ut_delete_pinhole("map-99");
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    amxd_trans_clean(&trans);
+    handle_events();
 }
 
 void test_remove_server(UNUSED void** state) {

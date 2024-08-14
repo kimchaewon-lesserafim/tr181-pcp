@@ -170,7 +170,7 @@ void nslookup_cancel(server_t* server);
 bool open_or_update_firewall(
     const char* id,
     const char* internal_ip,
-    uint32_t internal_port,
+    int internal_port,
     int protocol,
     const char* interface
     );
