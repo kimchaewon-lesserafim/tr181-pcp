@@ -1,3 +1,9 @@
+tr181-pcp (0.10.4) unstable; urgency=medium
+
+  * MAP request sent for disabled InboundMapping
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 16 Aug 2024 11:14:31 +0000
+
 tr181-pcp (0.10.3) unstable; urgency=medium
 
   * InboundMapping not removed after lifetime expires

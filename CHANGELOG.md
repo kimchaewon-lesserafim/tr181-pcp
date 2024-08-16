@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.4 - 2024-08-16(11:14:31 +0000)
+
+### Other
+
+- MAP request sent for disabled InboundMapping
+
 ## Release v0.10.3 - 2024-08-13(12:20:13 +0000)
 
 ### Other
