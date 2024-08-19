@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.5 - 2024-08-19(14:47:52 +0000)
+
+### Other
+
+- support ProtocolNumber -1 (all protocols a.k.a. DMZ host)
+
 ## Release v0.10.4 - 2024-08-16(11:14:31 +0000)
 
 ### Other
