@@ -167,14 +167,10 @@ void nslookup(server_t* server, const char* nameoraddress);
 void nslookup_cb(server_t* server);
 void nslookup_cancel(server_t* server);
 
-bool open_or_update_firewall(
-    const char* id,
-    const char* internal_ip,
-    int internal_port,
-    int protocol,
-    const char* interface
-    );
-bool close_firewall(const char* id);
+void get_port_and_protocol(amxd_object_t* obj, int* port, int* protocol, int wildcard_value);
+
+bool open_or_update_firewall(inmap_t* map);
+bool close_firewall(inmap_t* map);
 
 client_t* new_client(amxd_object_t* obj);
 void all_clients_enable_changed(amxd_object_t* obj, bool enable);

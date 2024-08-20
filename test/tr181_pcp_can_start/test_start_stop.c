@@ -106,8 +106,8 @@ static amxo_parser_t* parser = NULL;
         expect_check(unit_tests_remove_map, args, map_equal_check, __var); \
 } while(0);
 
-#define expect_ut_set_pinhole(ID, PORT, ADDR, PROTOCOL) do { \
-        amxc_var_t* __var = new_set_pinhole(ID, PORT, true, "Device.IP.Interface.2.", ADDR, "System", PROTOCOL); \
+#define expect_ut_set_pinhole(ID, PORT, ADDR, PROTOCOL, DURATION) do { \
+        amxc_var_t* __var = new_set_pinhole(ID, PORT, true, "Device.IP.Interface.2.", ADDR, "System", PROTOCOL, DURATION); \
         expect_check(unit_tests_set_pinhole, args, pinhole_equal_check, __var); \
 } while(0);
 
@@ -195,7 +195,7 @@ void test_add_inboundmapping(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-1", 9000, 6, "192.168.0.228", NULL);
-    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 6);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 6, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -210,7 +210,7 @@ void test_inmap_change_protocol(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-1", 9000, 17, "192.168.0.228", NULL);
-    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17, 0);
     handle_events();
 }
 
@@ -237,7 +237,7 @@ void test_add_filter(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-1", 9000, 17, "192.168.0.228", &filter);
-    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -267,7 +267,7 @@ void test_change_filter(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-1", 9000, 17, "192.168.0.228", &filter);
-    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 9000, "192.168.0.228", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -297,7 +297,7 @@ void test_change_inboundmapping(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-1", 6000, 17, "192.168.0.228", &filter);
-    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -342,7 +342,7 @@ void test_change_server(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
-    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -388,7 +388,7 @@ void test_change_client(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
-    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -411,7 +411,7 @@ void test_lifetime_expires(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-99", 7000, 17, "192.168.1.100", NULL);
-    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 17);
+    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99", "Status", "Enabled");
@@ -423,6 +423,7 @@ void test_lifetime_expires(UNUSED void** state) {
     amxd_trans_set_value(uint32_t, &trans, "Lifetime", 10);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
+    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 17, 10);
     handle_events();
 
     amxut_timer_go_to_future_ms(9999);
@@ -457,7 +458,7 @@ void test_inmap_disabled_doesnt_add_map(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-100", 7000, 17, "192.168.1.100", NULL);
-    expect_ut_set_pinhole("map-100", 7000, "192.168.1.100", 17);
+    expect_ut_set_pinhole("map-100", 7000, "192.168.1.100", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-100", "Status", "Enabled");
@@ -506,7 +507,7 @@ void test_inmap_disabled_doesnt_add_map(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
-    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17);
+    expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-1", "Status", "Enabled");
@@ -529,7 +530,7 @@ void test_inmap_all_protocols(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-99", 0, 0, "192.168.1.100", NULL); // check that protocol and internal port are zero
-    expect_ut_set_pinhole("map-99", -1, "192.168.1.100", -1);
+    expect_ut_set_pinhole("map-99", -1, "192.168.1.100", -1, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99", "Status", "Enabled");
@@ -539,7 +540,7 @@ void test_inmap_all_protocols(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_map("server-1", "map-99", 7000, 6, "192.168.1.100", NULL);
-    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 6);
+    expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 6, 0);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.InboundMapping.map-99", "Status", "Enabled");

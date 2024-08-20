@@ -72,16 +72,20 @@
 
 #define ME "pcp"
 
-bool open_or_update_firewall(
-    const char* id,
-    const char* internal_ip,
-    int internal_port,
-    int protocol,
-    const char* interface
-    ) {
+bool open_or_update_firewall(inmap_t* map) {
     amxc_var_t ret;
     amxc_var_t args;
     int rv = -1;
+    amxd_object_t* server_obj = get_server_by_mapping(map->obj);
+    amxd_object_t* client_obj = get_client_by_server(server_obj);
+    const char* internal_ip = object_da_string(map->obj, "ThirdPartyAddress"); // todo check if empty
+    const char* interface = object_da_string(client_obj, "WANInterface");
+    uint32_t lease_duration = amxd_object_get_value(uint32_t, map->obj, "Lifetime", NULL);
+    int port = 0;
+    int protocol = 0;
+    const char* id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
+
+    get_port_and_protocol(map->obj, &port, &protocol, -1);
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
@@ -90,9 +94,10 @@ bool open_or_update_firewall(
     amxc_var_add_key(cstring_t, &args, "id", id);
     amxc_var_add_key(cstring_t, &args, "origin", "System");
     amxc_var_add_key(cstring_t, &args, "interface", interface);
-    amxc_var_add_key(uint32_t, &args, "destination_port", internal_port);
+    amxc_var_add_key(uint32_t, &args, "destination_port", port);
     amxc_var_add_key(cstring_t, &args, "internal_client", internal_ip);
     amxc_var_add_key(int32_t, &args, "protocol", protocol);
+    amxc_var_add_key(uint32_t, &args, "lease_duration", lease_duration);
     amxc_var_add_key(bool, &args, "enable", true);
 
     SAH_TRACEZ_INFO(ME, "Execute fw's set_pinhole");
@@ -110,10 +115,11 @@ exit:
     return rv == 0;
 }
 
-bool close_firewall(const char* id) {
+bool close_firewall(inmap_t* map) {
     amxc_var_t ret;
     amxc_var_t args;
     int rv = -1;
+    const char* id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
 
     amxc_var_init(&args);
     amxc_var_init(&ret);

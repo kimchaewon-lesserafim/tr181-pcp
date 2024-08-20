@@ -92,7 +92,7 @@ int unit_tests_remove_server(const char* function_name, amxc_var_t* args, amxc_v
 int unit_tests_add_map(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
 int unit_tests_remove_map(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
 
-amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const char* interface, const char* dest, const char* origin, int protocol);
+amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const char* interface, const char* dest, const char* origin, int protocol, uint32_t lease_duration);
 amxc_var_t* new_delete_pinhole(const char* id);
 amxc_var_t* new_add_server(const char* client, const char* server, const char* ip, uint32_t port, amxc_var_t* map);
 amxc_var_t* new_remove_server(const char* name);

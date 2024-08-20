@@ -88,7 +88,7 @@ static int append_filter(UNUSED amxd_object_t* templ, amxd_object_t* instance, v
     return 0;
 }
 
-static void get_port_and_protocol(amxd_object_t* obj, int* port, int* protocol, int wildcard_value) {
+void get_port_and_protocol(amxd_object_t* obj, int* port, int* protocol, int wildcard_value) {
     *port = amxd_object_get_value(int32_t, obj, "InternalPort", NULL);
     *protocol = amxd_object_get_value(int32_t, obj, "ProtocolNumber", NULL);
 
@@ -148,7 +148,7 @@ static void finalize_map_removal(amxd_object_t* obj, bool update_datamodel) {
     map = (inmap_t*) obj->priv;
 
     if(map->firewall_opened) {
-        close_firewall(name(obj));
+        close_firewall(map);
         map->firewall_opened = false;
     }
 
@@ -253,6 +253,10 @@ static void map_set_lifetime(inmap_t* map) {
     } else {
         amxp_timer_stop(map->timer);
         amxd_object_set_attr(map->obj, amxd_oattr_persistent, true);
+    }
+
+    if(map->firewall_opened) {
+        open_or_update_firewall(map);
     }
 }
 
@@ -384,6 +388,7 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
     pcpstatus_t status = to_pcpstatus(GET_CHAR(args, "status"));
     amxd_trans_t trans;
     amxd_status_t rv = amxd_status_unknown_error;
+    inmap_t* map = NULL;
 
     amxd_trans_init(&trans);
 
@@ -395,6 +400,7 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
 
     when_null_trace(obj, exit, ERROR, "Object[PCP.Client.%s.Server.%s.InboundMapping.%s.] not found", cid, sid, mid);
     when_null_trace(obj->priv, exit, ERROR, "Object[PCP.Client.%s.Server.%s.InboundMapping.%s.] has no private data", cid, sid, mid);
+    map = (inmap_t*) obj->priv;
 
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&trans, obj);
@@ -407,24 +413,14 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
     when_false_trace(rv == amxd_status_ok, exit, ERROR, "Transaction failed");
 
     if(status == SUCCESS) {
-        inmap_t* map = (inmap_t*) obj->priv;
-        amxd_object_t* server_obj = get_server_by_mapping(obj);
-        amxd_object_t* client_obj = get_client_by_server(server_obj);
-        const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
-        const char* interface = object_da_string(client_obj, "WANInterface");
-        int port = 0;
-        int protocol = 0;
         bool retval = false;
 
-        get_port_and_protocol(obj, &port, &protocol, -1);
-
-        retval = open_or_update_firewall(mid, internal_ip, port, protocol, interface);
+        retval = open_or_update_firewall(map);
         when_false_trace(retval, exit, ERROR, "InboundMapping[%s] failed to %s firewall", mid, map->firewall_opened ? "open" : "update");
         map->firewall_opened = true;
     } else {
-        inmap_t* map = (inmap_t*) obj->priv;
         if(map->firewall_opened) {
-            close_firewall(mid);
+            close_firewall(map);
             map->firewall_opened = false;
         }
     }

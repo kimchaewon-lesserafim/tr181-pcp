@@ -148,7 +148,7 @@ int unit_tests_remove_map(UNUSED const char* function_name,
     return 0;
 }
 
-amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const char* interface, const char* dest, const char* origin, int protocol) {
+amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const char* interface, const char* dest, const char* origin, int protocol, uint32_t lease_duration) {
     amxc_var_t* var = NULL;
     amxc_var_new(&var);
     amxc_var_set_type(var, AMXC_VAR_ID_HTABLE);
@@ -159,6 +159,7 @@ amxc_var_t* new_set_pinhole(const char* id, uint32_t port, bool enable, const ch
     amxc_var_add_key(uint32_t, var, "destination_port", port);
     amxc_var_add_key(cstring_t, var, "origin", origin);
     amxc_var_add_key(cstring_t, var, "internal_client", dest);
+    amxc_var_add_key(uint32_t, var, "lease_duration", lease_duration);
     return var;
 }
 
