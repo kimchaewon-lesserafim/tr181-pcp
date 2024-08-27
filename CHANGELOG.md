@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.6 - 2024-08-27(14:24:37 +0000)
+
+### Other
+
+- regression leaves firewall open after reboot
+
 ## Release v0.10.5 - 2024-08-19(14:47:52 +0000)
 
 ### Other

@@ -1,3 +1,9 @@
+tr181-pcp (0.10.6) unstable; urgency=medium
+
+  * regression leaves firewall open after reboot
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 27 Aug 2024 14:24:37 +0000
+
 tr181-pcp (0.10.5) unstable; urgency=medium
 
   * support ProtocolNumber -1 (all protocols a.k.a. DMZ host)
