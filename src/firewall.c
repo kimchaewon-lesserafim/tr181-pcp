@@ -76,19 +76,27 @@ bool open_or_update_firewall(inmap_t* map) {
     amxc_var_t ret;
     amxc_var_t args;
     int rv = -1;
-    amxd_object_t* server_obj = get_server_by_mapping(map->obj);
-    amxd_object_t* client_obj = get_client_by_server(server_obj);
-    const char* internal_ip = object_da_string(map->obj, "ThirdPartyAddress"); // todo check if empty
-    const char* interface = object_da_string(client_obj, "WANInterface");
-    uint32_t lease_duration = amxd_object_get_value(uint32_t, map->obj, "Lifetime", NULL);
+    amxd_object_t* server_obj = NULL;
+    amxd_object_t* client_obj = NULL;
+    const char* internal_ip = NULL;
+    const char* interface = NULL;
+    uint32_t lease_duration = 0;
     int port = 0;
     int protocol = 0;
-    const char* id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
-
-    get_port_and_protocol(map->obj, &port, &protocol, -1);
+    const char* id = NULL;
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
+
+    when_null(map, exit);
+    server_obj = get_server_by_mapping(map->obj);
+    client_obj = get_client_by_server(server_obj);
+    internal_ip = object_da_string(map->obj, "ThirdPartyAddress");
+    interface = object_da_string(client_obj, "WANInterface");
+    lease_duration = amxd_object_get_value(uint32_t, map->obj, "Lifetime", NULL);
+    id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
+
+    get_port_and_protocol(map->obj, &port, &protocol, -1);
 
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(cstring_t, &args, "id", id);
@@ -119,10 +127,14 @@ bool close_firewall(inmap_t* map) {
     amxc_var_t ret;
     amxc_var_t args;
     int rv = -1;
-    const char* id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
+    const char* id = NULL;
 
     amxc_var_init(&args);
     amxc_var_init(&ret);
+
+    when_null(map, exit);
+    id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
+
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
     amxc_var_add_key(cstring_t, &args, "id", id);
 
