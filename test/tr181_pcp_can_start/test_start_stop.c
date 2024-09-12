@@ -170,6 +170,7 @@ void test_add_server(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-1", "dummy", 9, 17, "192.168.1.1", NULL);
     handle_events();
 
     amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-1.", "Status", "Enabled");
@@ -329,6 +330,7 @@ void test_change_server(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
+    expect_ut_remove_map("server-1", "dummy");
     expect_ut_remove_server("server-1");
     expect_ut_delete_pinhole("map-1");
     handle_events();
@@ -342,6 +344,7 @@ void test_change_server(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
+    expect_ut_add_map("server-1", "dummy", 9, 17, "192.168.1.1", NULL);
     expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
@@ -375,6 +378,7 @@ void test_change_client(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
+    expect_ut_remove_map("server-1", "dummy");
     expect_ut_remove_server("server-1");
     expect_ut_delete_pinhole("map-1");
     handle_events();
@@ -388,6 +392,7 @@ void test_change_client(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
+    expect_ut_add_map("server-1", "dummy", 9, 17, "192.168.1.1", NULL);
     expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
@@ -410,6 +415,7 @@ void test_lifetime_expires(UNUSED void** state) {
     amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.1.100");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
+    expect_ut_remove_map("server-1", "dummy");
     expect_ut_add_map("server-1", "map-99", 7000, 17, "192.168.1.100", NULL);
     expect_ut_set_pinhole("map-99", 7000, "192.168.1.100", 17, 0);
     handle_events();
@@ -507,6 +513,7 @@ void test_inmap_disabled_doesnt_add_map(UNUSED void** state) {
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
     expect_ut_add_server("client-1", "server-1", "2a00:1450:4007:816::200e", 5351, GET_ARG(m1, "map"));
+    expect_ut_add_map("server-1", "dummy", 9, 17, "192.168.1.1", NULL);
     expect_ut_set_pinhole("map-1", 6000, "192.168.0.228", 17, 0);
     handle_events();
 
@@ -562,6 +569,7 @@ void test_remove_server(UNUSED void** state) {
     amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.");
     amxd_trans_del_inst(&trans, 0, "server-1");
     expect_ut_remove_map("server-1", "map-1");
+    expect_ut_remove_map("server-1", "dummy");
     expect_ut_delete_pinhole("map-1");
     expect_ut_remove_server("server-1");
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
@@ -588,6 +596,7 @@ void test_add_disabled_server_and_then_enable_it(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", 9, 17, "192.168.1.1", NULL);
     handle_events();
     amxd_trans_clean(&trans);
 }
@@ -620,6 +629,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    expect_ut_remove_map("server-2", "dummy");
     expect_ut_remove_server("server-2");
     handle_events();
     amxd_trans_clean(&trans);
@@ -636,6 +646,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", 9, 17, "192.168.1.1", NULL);
     handle_events();
     amxd_trans_clean(&trans);
 

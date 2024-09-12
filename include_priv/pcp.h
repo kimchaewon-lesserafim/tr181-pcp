@@ -99,6 +99,7 @@ extern "C"
 #define get_client_by_server GET_OBJECT_PP
 #define get_server_by_mapping GET_OBJECT_PP
 #define get_mapping_by_filter GET_OBJECT_PP
+#define DUMMY_NAME "dummy"
 
 typedef enum {
     DISABLED = 0,

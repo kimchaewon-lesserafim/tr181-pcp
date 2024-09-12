@@ -94,6 +94,32 @@ exit:
     return rv;
 }
 
+static int add_dummy_mapping(amxd_object_t* server_obj) {
+    amxd_trans_t trans;
+    amxd_object_t* map_template = NULL;
+    int rv = amxd_status_unknown_error;
+
+    amxd_trans_init(&trans);
+
+    when_null_trace(server_obj, exit, ERROR, "Server object null");
+    map_template = amxd_object_findf(server_obj, "InboundMapping.");
+
+    amxd_trans_select_object(&trans, map_template);
+    amxd_trans_add_inst(&trans, 0, DUMMY_NAME);
+    amxd_trans_set_value(bool, &trans, "Enable", true);
+    amxd_trans_set_value(int32_t, &trans, "ProtocolNumber", 17);
+    amxd_trans_set_value(uint32_t, &trans, "InternalPort", 9);
+    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 5);
+    amxd_trans_set_value(cstring_t, &trans, "ThirdPartyAddress", "192.168.1.1");
+
+    rv = amxd_trans_apply(&trans, get_dm());
+    when_failed_trace(rv, exit, ERROR, "Transaction failed: %d", rv);
+
+exit:
+    amxd_trans_clean(&trans);
+    return rv;
+}
+
 static void add_server(server_t* server) {
     amxd_object_t* server_obj = server->object;
     amxd_object_t* client_obj = get_client_by_server(server_obj);
@@ -128,6 +154,9 @@ static void add_server(server_t* server) {
 
     server->added = true;
     set_status(server->object, SUCCESS);
+
+    rv = add_dummy_mapping(server_obj);
+    when_failed_trace(rv, exit, ERROR, "Failed to add dummy mapping to get external IP");
 
 exit:
     amxc_var_clean(&args);
@@ -340,6 +369,7 @@ static void stop_server(server_t* server) {
     amxd_trans_select_object(&trans, server->object);
     amxd_trans_set_value(cstring_t, &trans, "ServerAddressInUse", "");
     amxd_trans_set_value(cstring_t, &trans, "AdditionalServerAddresses", "");
+    amxd_trans_set_value(cstring_t, &trans, "ExternalIPAddress", "");
     rv = amxd_trans_apply(&trans, get_dm());
     if(rv != amxd_status_ok) {
         SAH_TRACEZ_WARNING(ME, "Transaction failed");
