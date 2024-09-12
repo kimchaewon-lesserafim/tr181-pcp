@@ -64,6 +64,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <arpa/inet.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netdb.h>
+#include <ipat/ipat.h>
 
 #include "pcp.h"
 #include "dm_pcp.h"
@@ -124,18 +128,28 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
 
 static void finalize_map_removal(amxd_object_t* obj, bool update_datamodel) {
     inmap_t* map = NULL;
+    bool dummy = false;
+    const char* name = amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
+
+    if((name != NULL) && (strcmp(name, DUMMY_NAME) == 0)) {
+        dummy = true;
+    }
 
     if(update_datamodel) {
         amxd_trans_t trans;
         int rv = amxd_status_unknown_error;
-
         amxd_trans_init(&trans);
         amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
         amxd_trans_select_object(&trans, obj);
-        amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", "");
-        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", 0);
-        amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPortEndRange", 0);
-        amxd_trans_set_value(cstring_t, &trans, "Status", "Disabled");
+        if(dummy) {
+            amxd_trans_select_pathf(&trans, ".^");
+            amxd_trans_del_inst(&trans, amxd_object_get_index(obj), NULL);
+        } else {
+            amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", "");
+            amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", 0);
+            amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPortEndRange", 0);
+            amxd_trans_set_value(cstring_t, &trans, "Status", "Disabled");
+        }
 
         rv = amxd_trans_apply(&trans, get_dm());
         if(rv != amxd_status_ok) {
@@ -144,6 +158,9 @@ static void finalize_map_removal(amxd_object_t* obj, bool update_datamodel) {
         amxd_trans_clean(&trans);
     }
 
+
+    when_true_trace(dummy, exit, INFO, "Do not close firewall for dummy mapping");
+    when_null(obj, exit);
     when_null(obj->priv, exit);
     map = (inmap_t*) obj->priv;
 
@@ -172,8 +189,8 @@ static void add_or_update_inboundmapping(amxd_object_t* obj) {
     amxc_var_init(&args);
     amxc_var_init(&ret);
 
-    when_false(amxd_object_get_value(bool, obj, "Enable", NULL), exit);
-    when_false(server_is_ready(amxd_object_findf(obj, ".^.^")), exit);
+    when_false_trace(amxd_object_get_value(bool, obj, "Enable", NULL), exit, INFO, "InboundMapping object is disabled");
+    when_false_trace(server_is_ready(amxd_object_findf(obj, ".^.^")), exit, INFO, "Server is not ready.");
 
     amxc_var_set_type(&args, AMXC_VAR_ID_HTABLE);
 
@@ -384,6 +401,10 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
     pcpstatus_t status = to_pcpstatus(GET_CHAR(args, "status"));
     amxd_trans_t trans;
     amxd_status_t rv = amxd_status_unknown_error;
+    inmap_t* map = NULL;
+    const char* map_alias = NULL;
+    bool dummy = false;
+    char* external_ipv4 = NULL;
 
     amxd_trans_init(&trans);
 
@@ -395,19 +416,35 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
 
     when_null_trace(obj, exit, ERROR, "Object[PCP.Client.%s.Server.%s.InboundMapping.%s.] not found", cid, sid, mid);
     when_null_trace(obj->priv, exit, ERROR, "Object[PCP.Client.%s.Server.%s.InboundMapping.%s.] has no private data", cid, sid, mid);
+    map = (inmap_t*) obj->priv;
+
+    map_alias = amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
+    if((map_alias != NULL) && (strcmp(map_alias, DUMMY_NAME) == 0)) {
+        dummy = true;
+    }
 
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&trans, obj);
     amxd_trans_set_value(cstring_t, &trans, "Status", pcpstatus_to_str(status));
     if(status == SUCCESS) {
+        // Convert IPv4-mapped-to-IPv6 to IPv4
+        external_ipv4 = ipat_text_convert(external_ip, AF_INET, false);
+        if(external_ipv4) {
+            external_ip = external_ipv4;
+        }
         amxd_trans_set_value(cstring_t, &trans, "AssignedExternalIPAddress", external_ip);
         amxd_trans_set_value(uint32_t, &trans, "AssignedExternalPort", external_port);
+        if(dummy) {
+            amxd_trans_select_pathf(&trans, ".^.^");
+            amxd_trans_set_value(cstring_t, &trans, "ExternalIPAddress", external_ip);
+        }
     }
     rv = amxd_trans_apply(&trans, get_dm());
     when_false_trace(rv == amxd_status_ok, exit, ERROR, "Transaction failed");
 
+    when_true_trace(dummy, exit, INFO, "The mapping is a dummy, don't open firewall");
+
     if(status == SUCCESS) {
-        inmap_t* map = (inmap_t*) obj->priv;
         amxd_object_t* server_obj = get_server_by_mapping(obj);
         amxd_object_t* client_obj = get_client_by_server(server_obj);
         const char* internal_ip = object_da_string(obj, "ThirdPartyAddress"); // todo check if empty
@@ -422,7 +459,6 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
         when_false_trace(retval, exit, ERROR, "InboundMapping[%s] failed to %s firewall", mid, map->firewall_opened ? "open" : "update");
         map->firewall_opened = true;
     } else {
-        inmap_t* map = (inmap_t*) obj->priv;
         if(map->firewall_opened) {
             close_firewall(mid);
             map->firewall_opened = false;
@@ -431,5 +467,6 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
 
 exit:
     amxd_trans_clean(&trans);
+    free(external_ipv4);
     return 0;
 }
