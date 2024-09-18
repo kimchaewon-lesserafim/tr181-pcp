@@ -106,9 +106,6 @@ static bool load_mod_pcp(void) {
 
     SAH_TRACEZ_NOTICE(ME, "Load module[%s]", path);
 
-    lifetime = amxc_var_dyncast(cstring_t, GET_ARG(get_config(), "pcp_map_request_lifetime"));
-    setenv("MAP_REQUEST_LIFETIME", lifetime != NULL ? lifetime : "0", 0);
-
     rv = amxm_so_open(&so, "pcp", path);
     if(rv != 0) {
         SAH_TRACEZ_ERROR(ME, "Failed to load module[%s]", path);

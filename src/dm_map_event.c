@@ -106,16 +106,19 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
     amxc_var_t* var = (amxc_var_t*) priv;
     amxc_var_t* subvar = NULL;
     amxc_var_t* subsubvar = NULL;
+    uint32_t lifetime = 0;
     int port = 0;
     int protocol = 0;
     const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
 
     get_port_and_protocol(instance, &port, &protocol, 0);
+    lifetime = amxd_object_get_value(uint32_t, instance, "Lifetime", NULL);
 
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
     amxc_var_add_key(cstring_t, subvar, "id", name(instance));
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
+    amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
     if(!string_empty(thirdparty_address)) {
         amxc_var_add_key(cstring_t, subvar, "thirdparty_address", thirdparty_address);
     }
