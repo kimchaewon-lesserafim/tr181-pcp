@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.7 - 2024-09-19(13:48:01 +0000)
+
+### Other
+
+- [tr181-pcp] PCP ExternalIPAddress implementation
+
 ## Release v0.10.6 - 2024-08-27(14:24:37 +0000)
 
 ### Other
