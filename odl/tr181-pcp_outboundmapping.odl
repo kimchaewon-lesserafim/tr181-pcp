@@ -38,7 +38,9 @@
              * Enumeration of: Disabled, Enabled, Error_PCPErrorCodeReceived, Error.
              * @version 1.0
              */
-            %read-only string Status = "Disabled";
+            %read-only string Status = "Disabled" {
+                on action validate call check_enum ["Disabled", "Enabled", "Error_PCPErrorCodeReceived", "Error"];
+            }
 
             /**
              * Not supported.
@@ -58,7 +60,9 @@
              *   Static (Requested via static configuration, i.e. created by the Controller, by some other management entity (e.g. via a GUI), or is present in the factory default configuration)
              * @version 1.0
              */
-            %persistent %read-only string Origin = "Internal";
+            %persistent %read-only string Origin = "Internal" {
+                on action validate call check_enum ["Internal", "UPnP_IWF", "PCP_Proxy", "Static"];
+            }
 
             /**
              * Not supported.
@@ -94,7 +98,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, ThirdPartyAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent string RemoteHostIPAddress = "" {
+            %persistent %key string RemoteHostIPAddress {
                 on action validate call check_maximum_length 45;
             }
 
@@ -104,7 +108,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with ProtocolNumber, ThirdPartyAddress, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent uint32 InternalPort = 0;
+            %persistent %key uint32 InternalPort;
 
             /**
              * Not supported.
@@ -112,7 +116,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, ThirdPartyAddress, RemoteHostIPAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent uint32 RemotePort = 0;
+            %persistent %key uint32 RemotePort;
 
             /**
              * Not supported.
@@ -121,7 +125,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ThirdPartyAddress, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent int32 ProtocolNumber = -1;
+            %persistent %key int32 ProtocolNumber;
 
             /**
              * Not supported.
@@ -131,7 +135,7 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent string ThirdPartyAddress = "" {
+            %persistent %key string ThirdPartyAddress {
                 on action validate call check_maximum_length 45;
             }
 

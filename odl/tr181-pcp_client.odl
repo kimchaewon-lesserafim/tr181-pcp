@@ -34,7 +34,9 @@
              * Enumeration of: Disabled, Enabled, StackDisabled, Error.
              * @version 1.0
              */
-            %read-only string Status = "Disabled";
+            %read-only string Status = "Disabled" {
+                on action validate call check_enum ["Disabled", "Enabled", "StackDisabled", "Error"];
+            }
 
             /**
              * Enables or disables the MAP OpCode.
@@ -70,7 +72,9 @@
              * Enumeration of: Disabled, Enabled, Error.
              * @version 1.0
              */
-            %read-only string THIRDPARTYStatus = "Enabled";
+            %read-only string THIRDPARTYStatus = "Enabled" {
+                on action validate call check_enum ["Disabled", "Enabled", "Error"];
+            }
 
             /**
              * Enables or disables the FILTER option.
@@ -105,7 +109,9 @@
                  * Enumeration of: Disabled, Enabled, Error.
                  * @version 1.0
                  */
-                %read-only string Status = "Disabled";
+                %read-only string Status = "Disabled" {
+                    on action validate call check_enum ["Disabled", "Enabled", "Error"];
+                }
             }
 
             /**
@@ -127,7 +133,9 @@
                  * Enumeration of: Disabled, Enabled, Error.
                  * @version 1.0
                  */
-                %read-only string Status = "Disabled";
+                %read-only string Status = "Disabled" {
+                    on action validate call check_enum ["Disabled", "Enabled", "Error"];
+                }
             }
 
             // object Server: see tr181-pcp_server.odl

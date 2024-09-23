@@ -30,7 +30,9 @@
              * Enumeration of: Disabled, Enabled, Connecting, Error_Timeout, Error_HostNameNotResolved, Error_NetworkFailure, Error_NotAuthorized, Error_Unsupported, Error.
              * @version 1.0
              */
-            %read-only string Status = "Disabled";
+            %read-only string Status = "Disabled" {
+                on action validate call check_enum ["Disabled", "Enabled", "Connecting", "Error_Timeout", "Error_HostNameNotResolved", "Error_NetworkFailure", "Error_NotAuthorized", "Error_Unsupported", "Error"];
+            }
 
             /**
              * Method used to assign ServerNameOrAddress and create this table entry.
@@ -119,7 +121,7 @@
              *   ILNPTranslator
              * @version 1.0
              */
-            %read-only string Capabilities = "";
+            %read-only csv_string Capabilities = "";
 
             /**
              * Retransmission strategy to resolve ServerNameOrAddress, comma separated list, expressed in milliseconds.
