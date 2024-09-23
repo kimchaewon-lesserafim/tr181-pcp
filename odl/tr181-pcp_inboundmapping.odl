@@ -35,7 +35,9 @@
              * Enumeration of: Disabled, Enabled, Error_PCPErrorCodeReceived, Error.
              * @version 1.0
              */
-            %read-only string Status = "Disabled";
+            %read-only string Status = "Disabled" {
+                on action validate call check_enum ["Disabled", "Enabled", "Error_PCPErrorCodeReceived", "Error"];
+            }
 
             /**
              * Not supported.
