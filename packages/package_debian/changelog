@@ -1,3 +1,9 @@
+tr181-pcp (0.10.9) unstable; urgency=medium
+
+  * tr181 v2.17 compliance PCP non-breaking changes
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 26 Sep 2024 09:19:00 +0000
+
 tr181-pcp (0.10.8) unstable; urgency=medium
 
   * - [PCP] Default Lifetime and Assigned Lifetime Handling

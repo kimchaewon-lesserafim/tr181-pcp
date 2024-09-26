@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.9 - 2024-09-26(09:19:00 +0000)
+
+### Other
+
+- tr181 v2.17 compliance PCP non-breaking changes
+
 ## Release v0.10.8 - 2024-09-23(11:21:23 +0000)
 
 ### Other
