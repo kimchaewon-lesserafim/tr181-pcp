@@ -293,6 +293,33 @@ exit:
     return;
 }
 
+amxd_status_t _read_upnpiwf_status(UNUSED amxd_object_t* object,
+                                   UNUSED amxd_param_t* param,
+                                   amxd_action_t reason,
+                                   UNUSED const amxc_var_t* const args,
+                                   amxc_var_t* const retval,
+                                   UNUSED void* priv) {
+    amxd_status_t status = amxd_status_ok;
+    bool enable = false;
+
+    if(reason != action_param_read) {
+        status = amxd_status_function_not_implemented;
+        goto exit;
+    }
+
+    enable = amxd_object_get_value(bool, object, "Enable", NULL);
+
+    if(enable) {
+        amxc_var_set_cstring_t(retval, "Enabled");
+    } else {
+        amxc_var_set_cstring_t(retval, "Disabled");
+    }
+
+exit:
+    SAH_TRACEZ_OUT(ME);
+    return status;
+}
+
 static int stack_disabled(UNUSED amxd_object_t* templ, amxd_object_t* obj, UNUSED void* priv) {
     client_t* pcp_cfg = (client_t*) obj->priv;
 

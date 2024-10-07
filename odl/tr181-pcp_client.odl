@@ -115,26 +115,24 @@
             }
 
             /**
-             * Not supported.
              * Properties for the interworking function between UPnP IGD (Internet Gateway Device) and PCP, as specified in [RFC6970].
              * @version 1.0
              */
             %persistent object UPnPIWF {
                 /**
-                 * Not supported.
                  * Enables or disables the UPnP IGD-PCP Interworking Function for this PCP Client.
                  * @version 1.0
                  */
                 %persistent bool Enable = false;
 
                 /**
-                 * Not supported.
                  * The status of the UPnP IGD-PCP Interworking Function for this PCP Client.
                  * Enumeration of: Disabled, Enabled, Error.
                  * @version 1.0
                  */
                 %read-only string Status = "Disabled" {
                     on action validate call check_enum ["Disabled", "Enabled", "Error"];
+                    on action read call read_upnpiwf_status;
                 }
             }
 
