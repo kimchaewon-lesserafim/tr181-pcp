@@ -117,10 +117,11 @@ typedef enum {
 
 typedef struct {
     char* netdevname;                   // netdev name
+    char* srcaddress;                   // interface GUA
     char* nameoraddress;                // dhcpv6 option aftr
     bool ready;                         // reached a state that it can enable servers
     netmodel_query_t* netdevname_query; // retrieve netdev name
-    netmodel_query_t* isup_query;       // retrieve interface is up
+    netmodel_query_t* addr_query;       // retrieve interface GUA
     netmodel_query_t* dhcpv6_query;     // retrieve dhcpv6 option aftr
     amxd_object_t* object;
 } client_t;
@@ -176,6 +177,7 @@ bool close_firewall(inmap_t* map);
 client_t* new_client(amxd_object_t* obj);
 void all_clients_enable_changed(amxd_object_t* obj, bool enable);
 const char* client_get_nameoraddress(amxd_object_t* obj);
+const char* client_get_srcaddress(amxd_object_t* obj);
 bool client_is_ready(amxd_object_t* obj);
 
 server_t* new_server(amxd_object_t* obj);
