@@ -113,8 +113,8 @@ void ip_wan_get_result(amxc_var_t* args, amxc_var_t* ret) { // todo
         uint32_t tag = GET_UINT32(args, "tag");
         assert_int_equal(tag, 64); // option AFTR_NAME
         amxc_var_set(cstring_t, ret, "aftr.example.com");
-    } else if(strcmp(class, "isUp") == 0) {
-        amxc_var_set(bool, ret, true);
+    } else if(strcmp(class, "luckyAddrAddress") == 0) {
+        amxc_var_set(cstring_t, ret, "2a02::1");
     } else {
         assert_int_equal(1, 2); // unsupported query ?
     }
@@ -183,9 +183,9 @@ static amxd_status_t _openQuery(amxd_object_t* object,
     return amxd_status_ok;
 }
 
-static amxd_status_t _closeQuery(amxd_object_t* object,
+static amxd_status_t _closeQuery(UNUSED amxd_object_t* object,
                                  UNUSED amxd_function_t* func,
-                                 amxc_var_t* args,
+                                 UNUSED amxc_var_t* args,
                                  UNUSED amxc_var_t* ret) {
     const char* class_a = GET_CHAR(args, "class");
     const char* flag_a = GET_CHAR(args, "flag");
@@ -227,7 +227,7 @@ static amxd_status_t _closeQuery(amxd_object_t* object,
             }
             query = var;
             break;
-        } else if(strcmp(class_a, "isUp") == 0) {
+        } else if(strcmp(class_a, "luckyAddrAddress") == 0) {
             const char* flag_b = GET_CHAR(var, "flag");
             if(strcmp(flag_a, flag_b) != 0) {
                 continue;
@@ -293,6 +293,42 @@ void change_netdevname(const char* tr181_interface, const char* netdevname) {
     amxc_var_set_type(&sig_data, AMXC_VAR_ID_HTABLE);
     data = amxc_var_add_new_key(&sig_data, "Result");
     amxc_var_set(cstring_t, data, netdevname);
+    amxd_object_send_signal(query_obj, "query", &sig_data, true);
+    amxc_var_clean(&sig_data);
+    amxc_string_clean(&path);
+}
+
+void change_ipv6(const char* tr181_interface, const char* ip) {
+    amxc_var_t sig_data;
+    amxc_var_t* data = NULL;
+    amxc_var_t* query = NULL;
+    amxd_object_t* query_obj = NULL;
+    amxc_string_t path;
+
+    amxc_string_init(&path, 0);
+
+    amxc_var_for_each(var, &dummy_open_queries) {
+        const char* class = GET_CHAR(var, "class");
+        const char* flag = GET_CHAR(var, "flag");
+
+        const char* netmodel_intf_name = GET_CHAR(var, "netmodel_intf_name");
+        if((strcmp(netmodel_intf_name, tr181_interface) != 0) ||
+           (strcmp(class, "luckyAddrAddress") != 0) ||
+           (strcmp(flag, "ipv6 && global") != 0)) {
+            continue;
+        }
+        query = var;
+    }
+    assert_non_null(query);
+
+    amxc_string_setf(&path, "NetModel.Intf.%s.Query.%d.", tr181_interface, GET_INT32(query, "query_index"));
+    query_obj = amxd_object_findf(amxd_dm_get_root(g_dm), amxc_string_get(&path, 0));
+    assert_non_null(query_obj);
+
+    amxc_var_init(&sig_data);
+    amxc_var_set_type(&sig_data, AMXC_VAR_ID_HTABLE);
+    data = amxc_var_add_new_key(&sig_data, "Result");
+    amxc_var_set(cstring_t, data, ip);
     amxd_object_send_signal(query_obj, "query", &sig_data, true);
     amxc_var_clean(&sig_data);
     amxc_string_clean(&path);

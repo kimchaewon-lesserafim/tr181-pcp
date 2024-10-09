@@ -202,16 +202,19 @@ exit:
 
 static bool add_map(server_t* s, map_t* m, amxc_var_t* args) {
     const char* thirdparty_addr = GET_CHAR(args, "thirdparty_address");
+    const char* src_addr = GET_CHAR(args, "srcaddress");
     uint32_t lifetime = GET_UINT32(args, "lifetime");
     struct sockaddr_storage sa = {0};
     bool rv = false;
+
+    when_str_empty_trace(src_addr, exit, ERROR, "Cannot add mapping because of empty src address");
 
     if(lifetime == 0) {
         // Static/permanent mapping, request maximum lifetime
         lifetime = UINT32_MAX;
     }
 
-    sock_pton("0.0.0.0", GET_INT32(args, "port"), (struct sockaddr*) &sa);
+    sock_pton(src_addr, GET_INT32(args, "port"), (struct sockaddr*) &sa);
     m->flow = pcp_new_flow(s->pcp_ctx,
                            (struct sockaddr*) &sa,
                            NULL,

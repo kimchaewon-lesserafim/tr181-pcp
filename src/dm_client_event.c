@@ -83,6 +83,11 @@ const char* client_get_nameoraddress(amxd_object_t* obj) {
     return pcp_cfg == NULL ? NULL : pcp_cfg->nameoraddress;
 }
 
+const char* client_get_srcaddress(amxd_object_t* obj) {
+    client_t* pcp_cfg = (client_t*) obj->priv;
+    return pcp_cfg == NULL ? NULL : pcp_cfg->srcaddress;
+}
+
 static void dhcpv6_query_cb(UNUSED const char* sig_name, const amxc_var_t* result, void* priv) {
     client_t* pcp_cfg = (client_t*) priv;
     const char* aftr_name = GET_CHAR(result, NULL);
@@ -131,15 +136,18 @@ static void disable_1_client(client_t* pcp_cfg) {
     FREE(pcp_cfg->nameoraddress);
 }
 
-static void is_up_query_cb(UNUSED const char* sig_name,
-                           const amxc_var_t* data,
-                           void* priv) {
+static void addr_query_cb(UNUSED const char* sig_name,
+                          const amxc_var_t* data,
+                          void* priv) {
     client_t* pcp_cfg = (client_t*) priv;
-    bool isup = GET_BOOL(data, NULL);
+    const char* addr = GET_CHAR(data, NULL);
 
-    SAH_TRACEZ_INFO(ME, "IsUp changed to %d", isup);
+    SAH_TRACEZ_INFO(ME, "IPv6 GUA changed to %s", addr);
 
-    if(isup) {
+    FREE(pcp_cfg->srcaddress);
+
+    if(!string_empty(addr)) {
+        pcp_cfg->srcaddress = strdup(addr);
         enable_1_client(pcp_cfg);
     } else {
         disable_1_client(pcp_cfg);
@@ -153,10 +161,10 @@ static bool enable_2_client(client_t* pcp_cfg) {
 
     when_str_empty_trace(interface, exit, WARNING, "Interface is empty");
 
-    SAH_TRACEZ_INFO(ME, "Create Netmodel isUp query for [%s]", interface);
+    SAH_TRACEZ_INFO(ME, "Create Netmodel luckyAddrAddress query for [%s]", interface);
 
-    pcp_cfg->isup_query = netmodel_openQuery_isUp(interface, "PCP", "ipv6-up", netmodel_traverse_down, is_up_query_cb, (void*) pcp_cfg);
-    when_null_trace(pcp_cfg->isup_query, exit, ERROR, "Failed to open isUp query");
+    pcp_cfg->addr_query = netmodel_openQuery_luckyAddrAddress(interface, "PCP", "ipv6 && global", netmodel_traverse_down, addr_query_cb, (void*) pcp_cfg);
+    when_null_trace(pcp_cfg->addr_query, exit, ERROR, "Failed to open getAddr query");
 
     rv = true;
 
@@ -171,8 +179,9 @@ static void disable_2_client(client_t* pcp_cfg, bool update_status) {
 
     disable_1_client(pcp_cfg);
 
-    CLOSE_QUERY(pcp_cfg->isup_query);
+    CLOSE_QUERY(pcp_cfg->addr_query);
     FREE(pcp_cfg->netdevname);
+    FREE(pcp_cfg->srcaddress);
 
     if(update_status) {
         set_status(pcp_cfg->object, ERROR);
