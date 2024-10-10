@@ -1,3 +1,9 @@
+tr181-pcp (0.10.10) unstable; urgency=medium
+
+  * - [PCP] The DUT sends a PCP MAP request using an LLA address instead of a GUA
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 10 Oct 2024 09:27:13 +0000
+
 tr181-pcp (0.10.9) unstable; urgency=medium
 
   * tr181 v2.17 compliance PCP non-breaking changes

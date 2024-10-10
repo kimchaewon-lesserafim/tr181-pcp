@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.10 - 2024-10-10(09:27:12 +0000)
+
+### Other
+
+- - [PCP] The DUT sends a PCP MAP request using an LLA address instead of a GUA
+
 ## Release v0.10.9 - 2024-09-26(09:19:00 +0000)
 
 ### Other
