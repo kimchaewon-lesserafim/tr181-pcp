@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.11 - 2024-11-18(12:39:06 +0000)
+
+### Other
+
+- - [UPnP-IGD] PCP interworking function is working even if Device.PCP.Client.1.UPnPIWF.Enable=0
+
 ## Release v0.10.10 - 2024-10-10(09:27:12 +0000)
 
 ### Other
