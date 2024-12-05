@@ -129,9 +129,9 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
 static void finalize_map_removal(amxd_object_t* obj, bool update_datamodel) {
     inmap_t* map = NULL;
     bool dummy = false;
-    const char* name = amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
+    const char* obj_name = amxd_object_get_name(obj, AMXD_OBJECT_NAMED);
 
-    if((name != NULL) && (strcmp(name, DUMMY_NAME) == 0)) {
+    if((obj_name != NULL) && (strcmp(obj_name, DUMMY_NAME) == 0)) {
         dummy = true;
     }
 
