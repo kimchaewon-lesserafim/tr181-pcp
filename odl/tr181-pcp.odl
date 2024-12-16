@@ -1,13 +1,10 @@
 #include "mod_sahtrace.odl";
-#include "global_amxb_timeouts.odl";
+#include "global_variables.odl";
 
 %config {
     name = "tr181-pcp";
     storage-type = "odl";
     storage-path = "${rw_data_path}/${name}";
-
-    // prefix for vendor specific objects and/or parameters
-    prefix_ = "X_PRPL-COM_";
 
     odl = {
         dm-load = true,
