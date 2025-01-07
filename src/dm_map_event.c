@@ -102,25 +102,45 @@ void get_port_and_protocol(amxd_object_t* obj, int* port, int* protocol, int wil
     }
 }
 
+/**
+ * @param map context of the InboundMapping
+ * @return -1 if map is static (Lifetime==0), otherwise time remaining in seconds
+ */
+int32_t inmap_get_remaining_lifetime_in_sec(inmap_t* map) {
+    int32_t lifetime = -1;
+    uint32_t remaining_msec = 0;
+
+    when_true(amxp_timer_get_state(map->timer) != amxp_timer_running, exit); // if timer is not running it means Lifetime == 0
+
+    remaining_msec = amxp_timer_remaining_time(map->timer);
+    lifetime = remaining_msec / 1000;
+
+exit:
+    return lifetime;
+}
+
 int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv) {
     amxc_var_t* var = (amxc_var_t*) priv;
     amxc_var_t* subvar = NULL;
     amxc_var_t* subsubvar = NULL;
-    uint32_t lifetime = 0;
+    int32_t lifetime = 0;
     int port = 0;
     int protocol = 0;
     const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
     const char* src_address = client_get_srcaddress(amxd_object_findf(instance, ".^.^.^.^"));
 
+    when_null_trace(instance->priv, exit, INFO, "Skipped %s", amxd_object_get_name(instance, AMXD_OBJECT_NAMED));
+
     get_port_and_protocol(instance, &port, &protocol, 0);
-    lifetime = amxd_object_get_value(uint32_t, instance, "Lifetime", NULL);
+    lifetime = inmap_get_remaining_lifetime_in_sec((inmap_t*) instance->priv);
+    when_true(lifetime == 0, exit); // mapping will be removed when timer expires
 
     subvar = amxc_var_add(amxc_htable_t, var, NULL);
     amxc_var_add_key(cstring_t, subvar, "id", name(instance));
     amxc_var_add_key(cstring_t, subvar, "srcaddress", src_address);
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
-    amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
+    amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime == -1 ? 0 : lifetime);
     if(!string_empty(thirdparty_address)) {
         amxc_var_add_key(cstring_t, subvar, "thirdparty_address", thirdparty_address);
     }
@@ -128,6 +148,7 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
     subsubvar = amxc_var_add_key(amxc_llist_t, subvar, "filter", NULL);
     amxd_object_for_all(instance, "Filter.*", append_filter, subsubvar);
 
+exit:
     return 0;
 }
 
@@ -266,39 +287,143 @@ exit:
     return;
 }
 
-static void map_set_lifetime(inmap_t* map) {
-    uint32_t lifetime = amxd_object_get_value(uint32_t, map->obj, "Lifetime", NULL);
+static void set_endtime(amxd_object_t* object, bool force_update_endtime) {
+    amxc_var_t param;
+    uint32_t duration = 0;
+    const amxc_ts_t* endtime = NULL;
+    amxc_ts_t default_ts;
+    amxd_trans_t trans;
 
-    if(lifetime > 0) { // similar to Firewall LeaseDuration, start timer as soon as instance is added
-        amxp_timer_start(map->timer, lifetime * 1000);
-        amxd_object_set_attr(map->obj, amxd_oattr_persistent, false);
-    } else {
-        amxp_timer_stop(map->timer);
-        amxd_object_set_attr(map->obj, amxd_oattr_persistent, true);
-    }
+    amxc_var_init(&param);
+    amxd_trans_init(&trans);
 
-    if(map->firewall_opened) {
-        open_or_update_firewall(map);
+    when_failed_trace(amxd_object_get_param(object, "Lifetime", &param), exit, INFO, "Missing parameter Lifetime");
+    duration = GET_UINT32(&param, NULL);
+
+    when_failed_trace(amxd_object_get_param(object, "EndTime", &param), exit, INFO, "Missing parameter EndTime");
+    endtime = amxc_var_constcast(amxc_ts_t, &param); // don't call another amxd_object_get_param with param or endtime will change
+
+    if(force_update_endtime ||
+       ((amxc_ts_parse(&default_ts, "0001-01-01T00:00:00Z", 20) == 0) && (amxc_ts_compare(endtime, &default_ts) == 0))) {
+        amxc_ts_t now;
+        int rv = 0;
+
+        if(duration > 0) {
+            when_false_trace(amxc_ts_now(&now) == 0, exit, ERROR, "Could not get time");
+            now.sec += duration;
+            now.nsec = 0;
+            when_false_trace(amxc_ts_is_valid(&now), exit, ERROR, "Could not calculate EndTime");
+        } else {
+            when_false_trace(amxc_ts_parse(&now, "9999-12-31T23:59:59Z", 20) == 0, exit, ERROR, "Could not set EndTime");
+        }
+
+        amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
+        amxd_trans_select_object(&trans, object);
+        amxd_trans_set_value(amxc_ts_t, &trans, "EndTime", &now);
+        rv = amxd_trans_apply(&trans, get_dm());
+        when_failed_trace(rv, exit, ERROR, "Transaction failed: %d", rv);
     }
+exit:
+    amxc_var_clean(&param);
+    amxd_trans_clean(&trans);
 }
 
-inmap_t* new_inboundmapping(amxd_object_t* obj) {
+static void map_set_lifetime_impl(amxd_object_t** obj, bool force_update) {
+    amxc_var_t param;
+    inmap_t* map = NULL;
+    uint32_t lifetime = amxd_object_get_value(uint32_t, *obj, "Lifetime", NULL);
+
+    amxc_var_init(&param);
+
+    map = (inmap_t*) (*obj)->priv;
+    when_null_trace(map, exit, ERROR, "Object must have private data");
+
+    set_endtime(map->obj, force_update);
+
+    if(lifetime > 0) { // start timer as soon as instance is added
+        amxc_ts_t now;
+        const amxc_ts_t* endtime = NULL;
+        int rv = amxd_status_unknown_error;
+
+        when_failed_trace(amxd_object_get_param(*obj, "EndTime", &param), exit, INFO, "Missing parameter EndTime");
+        endtime = amxc_var_constcast(amxc_ts_t, &param);
+        when_null_trace(endtime, exit, ERROR, "Can't convert EndTime");
+
+        amxc_ts_now(&now);
+
+        rv = amxc_ts_compare(endtime, &now);
+        if(rv != 1) {
+            amxd_trans_t trans;
+            amxd_trans_init(&trans);
+            amxd_trans_select_object(&trans, amxd_object_get_parent(*obj));
+            amxd_trans_del_inst(&trans, amxd_object_get_index(*obj), NULL);
+            SAH_TRACEZ_INFO(ME, "Removing InboundMapping because EndTime expired");
+            rv = amxd_trans_apply(&trans, get_dm());
+            if(rv != amxd_status_ok) {
+                SAH_TRACEZ_ERROR(ME, "Transaction failed: %d", rv);
+            }
+            amxd_trans_clean(&trans);
+            // avoid dangling pointers after object was deleted
+            map = NULL;
+            *obj = NULL;
+            goto exit;
+        } else {
+            uint32_t remaining = 0;
+            when_false_trace(endtime->sec > now.sec, exit, ERROR, "Failed to calculate remaining Lifetime");
+            remaining = endtime->sec - now.sec;
+
+            amxp_timer_start(map->timer, remaining * 1000);
+            SAH_TRACEZ_INFO(ME, "Remaining Lifetime %dsec", remaining);
+        }
+    } else {
+        amxp_timer_stop(map->timer);
+    }
+
+    if((map != NULL) && (map->firewall_opened)) {
+        open_or_update_firewall(map);
+    }
+
+exit:
+    amxc_var_clean(&param);
+}
+
+/**
+ * If EndTime has expired then this function will remove the instance.
+ * @warning always check obj for NULL after calling this function (the instance was removed)
+ */
+static void map_set_lifetime(amxd_object_t** obj) {
+    map_set_lifetime_impl(obj, false);
+}
+
+/**
+ * If EndTime has expired then this function will remove the instance.
+ * @warning always check obj for NULL after calling this function (the instance was removed)
+ */
+static void map_update_lifetime(amxd_object_t** obj) {
+    map_set_lifetime_impl(obj, true);
+}
+
+void new_inboundmapping(amxd_object_t** obj) {
     inmap_t* map = NULL;
 
     map = calloc(1, sizeof(inmap_t));
     when_null(map, exit);
 
-    map->obj = obj;
+    map->obj = *obj;
 
-    amxp_timer_new(&map->timer, lifetime_expired, obj);
+    amxp_timer_new(&map->timer, lifetime_expired, *obj);
 
-    map_set_lifetime(map);
+    free((*obj)->priv);
+    (*obj)->priv = map;
 
-    free(obj->priv);
-    obj->priv = map;
+    map_set_lifetime(obj);
+    if(*obj == NULL) {
+        map = NULL; // cleanup dangling pointer
+        goto exit;
+    }
 
 exit:
-    return map;
+    return;
 }
 
 void _inboundmapping_added(UNUSED const char* const sig_name,
@@ -307,31 +432,45 @@ void _inboundmapping_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
 
-    new_inboundmapping(obj);
+    when_null(obj, exit);
+
+    new_inboundmapping(&obj);
+    when_null(obj, exit);
     add_or_update_inboundmapping(obj);
+exit:
+    return;
 }
 
 void _inboundmapping_changed(UNUSED const char* const sig_name,
                              const amxc_var_t* const data,
                              UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
-    amxc_var_t* enable_var = GETP_ARG(data, "parameters.Enable.to");
-    bool is_disabling = (enable_var != NULL) && !GET_BOOL(enable_var, NULL);
+    amxc_var_t* enable_var = NULL;
+    bool is_disabling = false;
+
+    when_null(obj, exit);
+
+    enable_var = GETP_ARG(data, "parameters.Enable.to");
+    is_disabling = (enable_var != NULL) && !GET_BOOL(enable_var, NULL);
 
     if(is_disabling) {
         remove_inboundmapping(obj, true);
     } else {
         add_or_update_inboundmapping(obj);
     }
+exit:
+    return;
 }
 
 void _lifetime_changed(UNUSED const char* const sig_name,
                        const amxc_var_t* const data,
                        UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
+
     when_null(obj, exit);
-    when_null(obj->priv, exit);
-    map_set_lifetime((inmap_t*) obj->priv);
+
+    map_update_lifetime(&obj);
+    when_null(obj, exit);
 exit:
     return;
 }
@@ -342,16 +481,26 @@ void _filter_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* map_obj = amxd_object_findf(templ, ".^");
 
+    when_null(map_obj, exit);
+
     add_or_update_inboundmapping(map_obj);
+exit:
+    return;
 }
 
 void _filter_changed(UNUSED const char* const sig_name,
                      const amxc_var_t* const data,
                      UNUSED void* const priv) {
     amxd_object_t* filter_obj = amxd_dm_signal_get_object(get_dm(), data);
-    amxd_object_t* map_obj = get_mapping_by_filter(filter_obj);
+    amxd_object_t* map_obj = NULL;
+
+    when_null(filter_obj, exit);
+    map_obj = get_mapping_by_filter(filter_obj);
+    when_null(map_obj, exit);
 
     add_or_update_inboundmapping(map_obj);
+exit:
+    return;
 }
 
 amxd_status_t _inboundmapping_destroy(amxd_object_t* obj,

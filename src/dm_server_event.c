@@ -414,7 +414,11 @@ void _server_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* server_obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
 
+    when_null(server_obj, exit);
+
     new_server(server_obj);
+exit:
+    return;
 }
 
 void _server_enable_changed(UNUSED const char* const sig_name,

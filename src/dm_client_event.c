@@ -269,16 +269,23 @@ void _client_added(UNUSED const char* const sig_name,
     amxd_object_t* templ = amxd_dm_signal_get_object(get_dm(), data);
     amxd_object_t* obj = amxd_object_get_instance(templ, NULL, GET_UINT32(data, "index"));
 
+    when_null(obj, exit);
+
     new_client(obj);
+exit:
+    return;
 }
 
 void _client_enable_changed(UNUSED const char* const sig_name,
                             const amxc_var_t* const data,
                             UNUSED void* const priv) {
     amxd_object_t* obj = amxd_dm_signal_get_object(get_dm(), data);
-    client_t* pcp_cfg = (client_t*) obj->priv;
+    client_t* pcp_cfg = NULL;
     bool enable = false;
 
+    when_null(obj, exit);
+
+    pcp_cfg = (client_t*) obj->priv;
     when_null(pcp_cfg, exit);
     when_false(stack_is_enabled(), exit);
 

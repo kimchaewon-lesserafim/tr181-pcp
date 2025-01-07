@@ -33,6 +33,10 @@
         "mod-pcp" = "/usr/lib/amx/tr181-pcp/modules/mod-pcp-libpcp.so",
         "mod-firewall" = "/usr/lib/amx/modules/mod-fw-amx.so"
     };
+
+    pcm_svc_config = {
+        "Objects" = "PCP"
+    };
 }
 
 import "mod-dmext.so";
@@ -49,3 +53,5 @@ requires "Users.User.";
 %populate {
     on event "app:start" call app_start;
 }
+
+#include "mod_pcm_svc.odl";

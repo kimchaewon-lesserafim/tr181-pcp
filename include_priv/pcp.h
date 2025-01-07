@@ -186,10 +186,11 @@ int disable_server(amxd_object_t* templ, amxd_object_t* obj, void* priv);
 int enable_server(amxd_object_t* templ, amxd_object_t* obj, void* priv);
 bool server_is_ready(amxd_object_t* obj);
 
-inmap_t* new_inboundmapping(amxd_object_t* obj);
+void new_inboundmapping(amxd_object_t** obj);
 int disable_map(amxd_object_t* templ, amxd_object_t* obj, void* priv);
 int append_map(amxd_object_t* templ, amxd_object_t* instance, void* priv);
 int inboundmapping_state_changed(const char* function_name, amxc_var_t* args, amxc_var_t* ret);
+int32_t inmap_get_remaining_lifetime_in_sec(inmap_t* map);
 
 #ifdef __cplusplus
 }

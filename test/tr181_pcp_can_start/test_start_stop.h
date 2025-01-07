@@ -81,5 +81,6 @@ void test_inmap_all_protocols(void** state);
 void test_remove_server(void** state);
 void test_add_disabled_server_and_then_enable_it(void** state);
 void test_enable_and_disable_pcp(void** state);
+void test_inmap_expired_endtime(void** state);
 
 #endif // __TEST_START_STOP_H__

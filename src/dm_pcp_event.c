@@ -111,7 +111,7 @@ static void init_maps(amxd_object_t* server_obj) {
     amxd_object_for_each(instance, it, map_templ) {
         amxd_object_t* map_obj = amxc_container_of(it, amxd_object_t, it);
         if(map_obj->priv == NULL) {
-            new_inboundmapping(map_obj);
+            new_inboundmapping(&map_obj);
         }
     }
 }

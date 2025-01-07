@@ -80,7 +80,7 @@ bool open_or_update_firewall(inmap_t* map) {
     amxd_object_t* client_obj = NULL;
     const char* internal_ip = NULL;
     const char* interface = NULL;
-    uint32_t lease_duration = 0;
+    int32_t lease_duration = 0;
     int port = 0;
     int protocol = 0;
     const char* id = NULL;
@@ -89,11 +89,14 @@ bool open_or_update_firewall(inmap_t* map) {
     amxc_var_init(&ret);
 
     when_null(map, exit);
+
+    lease_duration = inmap_get_remaining_lifetime_in_sec(map);
+    when_true(lease_duration == 0, exit); // mapping (and FW pinhole) will be removed when timer expires
+
     server_obj = get_server_by_mapping(map->obj);
     client_obj = get_client_by_server(server_obj);
     internal_ip = object_da_string(map->obj, "ThirdPartyAddress");
     interface = object_da_string(client_obj, "WANInterface");
-    lease_duration = amxd_object_get_value(uint32_t, map->obj, "Lifetime", NULL);
     id = amxd_object_get_name(map->obj, AMXD_OBJECT_NAMED);
 
     get_port_and_protocol(map->obj, &port, &protocol, -1);
@@ -105,7 +108,7 @@ bool open_or_update_firewall(inmap_t* map) {
     amxc_var_add_key(uint32_t, &args, "destination_port", port);
     amxc_var_add_key(cstring_t, &args, "internal_client", internal_ip);
     amxc_var_add_key(int32_t, &args, "protocol", protocol);
-    amxc_var_add_key(uint32_t, &args, "lease_duration", lease_duration);
+    amxc_var_add_key(uint32_t, &args, "lease_duration", lease_duration == -1 ? 0 : lease_duration);
     amxc_var_add_key(bool, &args, "enable", true);
 
     SAH_TRACEZ_INFO(ME, "Execute fw's set_pinhole");

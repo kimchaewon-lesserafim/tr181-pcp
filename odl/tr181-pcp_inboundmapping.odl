@@ -22,13 +22,16 @@
              */
             %persistent %unique %key string Alias {
                 on action validate call check_maximum_length 64;
+                userflags %upc;
             }
 
             /**
              * Enables or disables this InboundMapping instance.
              * @version 1.0
              */
-            %persistent bool Enable = false;
+            %persistent bool Enable = false {
+                userflags %usersetting;
+            }
 
             /**
              * The status of this entry. 
@@ -58,6 +61,7 @@
              */
             %persistent %read-only string Origin = "Static" {
                 on action validate call check_enum ["Static", "UPnP_IWF", "PCP_Proxy", "Internal"];
+                userflags %upc;
             }
 
             /**
@@ -67,7 +71,19 @@
              * Value Change Notification requests for this parameter MAY be denied.
              * @version 1.0
              */
-            %persistent uint32 Lifetime = 0;
+            %persistent uint32 Lifetime = 0 {
+                userflags %upc;
+            }
+
+            /**
+             * Timestamp represents the time of instance creation + Lifetime.
+             * At startup the timestamp is checked, if it is in the past this table entry is removed.
+             * If Lifetime changes, EndTime is recalculated from current time + Lifetime.
+             * @version 1.0
+             */
+            %persistent %protected %read-only datetime EndTime {
+                userflags %upc;
+            }
 
             /**
              * Not supported.
@@ -78,6 +94,7 @@
              */
             %persistent string SuggestedExternalIPAddress = "" {
                 on action validate call check_maximum_length 45;
+                userflags %upc;
             }
 
             /**
@@ -88,7 +105,9 @@
              * If the PCP Client does not know the external port, or does not have a preference, it MUST use 0.
              * @version 1.0
              */
-            %persistent uint32 SuggestedExternalPort = 0;
+            %persistent uint32 SuggestedExternalPort = 0 {
+                userflags %usersetting;
+            }
 
             /**
              * Not supported.
@@ -99,14 +118,18 @@
              * If specified, the value of this parameter MUST be zero or be greater than or equal to the value of SuggestedExternalPort.
              * @version 1.0
              */
-            %persistent uint32 SuggestedExternalPortEndRange = 0;
+            %persistent uint32 SuggestedExternalPortEndRange = 0 {
+                userflags %upc;
+            }
 
             /**
              * The port on this PCP Client's WANInterface that the PCP-controlled device forwards incoming packets to.
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with ProtocolNumber, ThirdPartyAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent uint32 InternalPort = 0;
+            %persistent uint32 InternalPort = 0 {
+                userflags %usersetting;
+            }
 
             /**
              * The protocol number of the InboundMapping. Values are taken from [IANA-protocolnumbers].
@@ -116,6 +139,7 @@
              */
             %persistent int32 ProtocolNumber = -1 {
                 on action validate call check_range { min = -1, max = 255 };
+                userflags %usersetting;
             }
 
             /**
@@ -127,6 +151,7 @@
              */
             %persistent string ThirdPartyAddress = "" {
                 on action validate call check_maximum_length 45;
+                userflags %usersetting;
             }
 
             /**
@@ -135,6 +160,7 @@
              */
             %persistent string Description = "" {
                 on action validate call check_maximum_length 256;
+                userflags %usersetting;
             }
 
             /**

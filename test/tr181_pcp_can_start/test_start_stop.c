@@ -661,3 +661,27 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     handle_events();
     amxd_trans_clean(&trans);
 }
+
+void test_inmap_expired_endtime(UNUSED void** state) {
+    amxd_trans_t trans;
+    amxd_object_t* object = NULL;
+    amxc_ts_t now;
+
+    amxd_trans_init(&trans);
+
+    object = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-999");
+    assert_null(object);
+
+    amxd_trans_select_pathf(&trans, "PCP.Client.client-1.Server.server-1.InboundMapping.");
+    amxd_trans_add_inst(&trans, 0, "map-999");
+    amxd_trans_set_value(uint32_t, &trans, "Lifetime", 3600);
+    assert_int_equal(amxc_ts_now(&now), 0); // if EndTime != 0001-01-01T00:00:00Z at instance-added event and time now is > EndTime, the instance is removed because of LeaseDuration
+    amxd_trans_set_value(amxc_ts_t, &trans, "EndTime", &now);
+    assert_int_equal(amxd_trans_apply(&trans, dm), 0);
+    handle_events();
+
+    object = amxd_dm_findf(dm, "PCP.Client.client-1.Server.server-1.InboundMapping.map-999");
+    assert_null(object);
+
+    amxd_trans_clean(&trans);
+}
