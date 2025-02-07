@@ -107,7 +107,7 @@ static amxo_parser_t* parser = NULL;
 } while(0);
 
 #define expect_ut_set_pinhole(ID, PORT, ADDR, PROTOCOL, DURATION) do { \
-        amxc_var_t* __var = new_set_pinhole(ID, PORT, true, "Device.IP.Interface.2.", ADDR, "System", PROTOCOL, DURATION); \
+        amxc_var_t* __var = new_set_pinhole(ID, PORT, true, "Device.IP.Interface.2", ADDR, "System", PROTOCOL, DURATION); \
         expect_check(unit_tests_set_pinhole, args, pinhole_equal_check, __var); \
 } while(0);
 
@@ -146,7 +146,7 @@ void test_add_client(UNUSED void** state) {
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client");
     amxd_trans_add_inst(&trans, 0, "client-1");
-    amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2.");
+    amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2");
     amxd_trans_set_value(bool, &trans, "Enable", true);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     amxd_trans_clean(&trans);
@@ -614,7 +614,7 @@ void test_enable_and_disable_pcp(UNUSED void** state) {
     amxd_trans_init(&trans);
     amxd_trans_select_pathf(&trans, "PCP.Client");
     amxd_trans_add_inst(&trans, 0, "client-2");
-    amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2.");
+    amxd_trans_set_value(cstring_t, &trans, "WANInterface", "Device.IP.Interface.2");
     amxd_trans_set_value(bool, &trans, "Enable", false);
     assert_int_equal(amxd_trans_apply(&trans, dm), 0);
     handle_events();

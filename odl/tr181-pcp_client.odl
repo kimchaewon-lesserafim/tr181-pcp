@@ -27,7 +27,9 @@
              * The value MUST be the Path Name of the interface stack instance representing the WAN interface this client operates on.
              * @version 1.0
              */
-            %persistent %read-only string WANInterface = "";
+            %persistent %read-only string WANInterface = "" {
+                on action write call set_object_ref_simple;
+            }
 
             /**
              * The status of the PCP Client.

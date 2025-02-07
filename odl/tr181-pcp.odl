@@ -35,6 +35,7 @@
     };
 }
 
+import "mod-dmext.so";
 import "${name}.so" as pcp;
 
 include "${name}_definition.odl";
