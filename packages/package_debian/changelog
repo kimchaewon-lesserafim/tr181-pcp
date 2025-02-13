@@ -1,3 +1,10 @@
+tr181-pcp (0.10.12) unstable; urgency=medium
+
+  * [Terminating dot][tr181] fix PCP
+  * adapt synt to prpl-foundation
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 13 Feb 2025 17:07:39 +0000
+
 tr181-pcp (0.10.11) unstable; urgency=medium
 
   * - [UPnP-IGD] PCP interworking function is working even if Device.PCP.Client.1.UPnPIWF.Enable=0
