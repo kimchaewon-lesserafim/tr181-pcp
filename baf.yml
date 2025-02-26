@@ -149,3 +149,5 @@ dependencies:
 
 doc:
   parser: "amx"
+  odl:
+    - "odl/$(COMPONENT)_definition.odl"
