@@ -72,16 +72,7 @@ changelog:
 	$(call create_changelog)
 
 doc:
-	$(eval ODLFILES += odl/$(COMPONENT).odl)
 	$(eval ODLFILES += odl/$(COMPONENT)_definition.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_client.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_server.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_inboundmapping.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_outboundmapping.odl)
-	$(eval ODLFILES += odl/$(COMPONENT)_caps.odl)
-	# expand/substitute source wildcard instead of using destination directory: the destination directory can contain files from another artifact not intended for pcb_docgen use
-	$(eval ODLFILES += $(wildcard odl/defaults.d/*.odl))
-	$(eval ODLFILES += odl/$(COMPONENT)_mapping.odl)
 
 	mkdir -p output/xml
 	mkdir -p output/html
