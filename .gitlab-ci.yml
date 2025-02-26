@@ -1,8 +1,2 @@
-variables:
-  BUILD_DEPS: libamxb libamxc libamxp libamxd libamxo libamxm sah-lib-sahtrace-dev libnetmodel libc-ares-dev
-  BUILD_TARGET: tr181-pcp
-  PC_BUILD_PACKAGE: "off"
-  COMPONENT_EXTRA_TOOLS: "amxo-cg amxo-xml-to"
-
 include:
-  - remote: 'https://gitlab.com/soft.at.home/ci/gitlab-ci/raw/main/ambiorix-default-pipeline.yml'
+  - remote: 'https://gitlab.com/prpl-foundation/tooling/yml-templates/raw/main/.component-pipeline.yml'
