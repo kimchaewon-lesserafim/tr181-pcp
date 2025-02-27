@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.10.13 - 2025-02-27(10:21:21 +0000)
+
+### Other
+
+- Port forwarding rules are NOT persistent after reboot and after upgrade
+
 ## Release v0.10.12 - 2025-02-13(17:07:39 +0000)
 
 ### Other
