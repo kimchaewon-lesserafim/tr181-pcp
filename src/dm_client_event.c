@@ -111,6 +111,8 @@ exit:
 
 static void enable_1_client(client_t* pcp_cfg) {
     SAH_TRACEZ_INFO(ME, "Enable server entries");
+    pcp_cfg->ready = true;
+    set_status(pcp_cfg->object, SUCCESS);
 
     if(pcp_cfg->dhcpv6_query == NULL) {
         const char* interface = wan_interface(pcp_cfg);
@@ -124,8 +126,6 @@ static void enable_1_client(client_t* pcp_cfg) {
 
 skip_dhcpv6:
     amxd_object_for_all(pcp_cfg->object, "Server.[Enable==true && Origin=='Static'].", enable_server, NULL);
-    pcp_cfg->ready = true;
-    set_status(pcp_cfg->object, SUCCESS);
 }
 
 static void disable_1_client(client_t* pcp_cfg) {
