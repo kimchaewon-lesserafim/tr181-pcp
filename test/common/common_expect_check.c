@@ -200,7 +200,7 @@ amxc_var_t* new_remove_server(const char* id) {
     return var;
 }
 
-amxc_var_t* new_add_map(const char* server, const char* map, const char* src_addr, uint32_t port, int32_t protocol, uint32_t lifetime, const char* third_party_address, amxc_var_t* filter) {
+amxc_var_t* new_add_map(const char* server, const char* map, const char* src_addr, uint32_t port, int32_t protocol, uint32_t lifetime, const char* sug_addr, uint32_t sug_port, const char* third_party_address, amxc_var_t* filter) {
     amxc_var_t* var = NULL;
     amxc_var_t* subvar = NULL;
 
@@ -216,6 +216,8 @@ amxc_var_t* new_add_map(const char* server, const char* map, const char* src_add
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
     amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime);
     amxc_var_add_key(cstring_t, subvar, "thirdparty_address", third_party_address);
+    amxc_var_add_key(cstring_t, subvar, "suggested_address", sug_addr);
+    amxc_var_add_key(uint32_t, subvar, "suggested_port", sug_port);
 
     subvar = amxc_var_add_key(amxc_htable_t, var, "server", NULL);
     amxc_var_add_key(cstring_t, subvar, "id", server);

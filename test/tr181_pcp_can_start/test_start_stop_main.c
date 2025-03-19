@@ -82,6 +82,7 @@ int main(void) {
         cmocka_unit_test(test_inmap_expired_endtime),
         cmocka_unit_test(test_inmap_disabled_doesnt_add_map),
         cmocka_unit_test(test_inmap_all_protocols),
+        cmocka_unit_test(test_inmap_suggested),
         cmocka_unit_test(test_remove_server),
         cmocka_unit_test(test_add_disabled_server_and_then_enable_it),
         cmocka_unit_test(test_enable_and_disable_pcp),

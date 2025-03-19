@@ -170,7 +170,8 @@ static int sock_pton(const char* hostname, int port, struct sockaddr* sa) {
 
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_DGRAM;
-    hints.ai_flags = AI_V4MAPPED;
+    // Set AI_PASSIVE so the returned address will be wildcard address when hostname is NULL
+    hints.ai_flags = AI_V4MAPPED | AI_PASSIVE;
 
     rv = getaddrinfo(hostname, port > 0 ? GET_CHAR(&var, NULL) : NULL, &hints, &result);
     when_false_trace(rv == 0, exit, ERROR, "Failed to resolve hostname[%s]", hostname);
@@ -203,8 +204,13 @@ exit:
 static bool add_map(server_t* s, map_t* m, amxc_var_t* args) {
     const char* thirdparty_addr = GET_CHAR(args, "thirdparty_address");
     const char* src_addr = GET_CHAR(args, "srcaddress");
+    const char* suggested_addr = GET_CHAR(args, "suggested_address");
+    int32_t src_port = GET_INT32(args, "port");
+    int32_t suggested_port = GET_INT32(args, "suggested_port");
+    int32_t protocol = GET_INT32(args, "protocol");
     uint32_t lifetime = GET_UINT32(args, "lifetime");
     struct sockaddr_storage sa = {0};
+    struct sockaddr_storage suggested_sa = {0};
     bool rv = false;
 
     when_str_empty_trace(src_addr, exit, ERROR, "Cannot add mapping because of empty src address");
@@ -214,12 +220,17 @@ static bool add_map(server_t* s, map_t* m, amxc_var_t* args) {
         lifetime = UINT32_MAX;
     }
 
-    sock_pton(src_addr, GET_INT32(args, "port"), (struct sockaddr*) &sa);
+    sock_pton(src_addr, src_port, (struct sockaddr*) &sa);
+    if(!string_empty(suggested_addr)) {
+        sock_pton(suggested_addr, suggested_port, (struct sockaddr*) &suggested_sa);
+    } else if(suggested_port > 0) {
+        sock_pton(NULL, suggested_port, (struct sockaddr*) &suggested_sa);
+    }
     m->flow = pcp_new_flow(s->pcp_ctx,
                            (struct sockaddr*) &sa,
                            NULL,
-                           NULL,
-                           GET_INT32(args, "protocol"),
+                           suggested_sa.ss_family != AF_UNSPEC ? (struct sockaddr*) &suggested_sa : NULL,
+                           protocol,
                            lifetime,
                            m);
     when_null_trace(m->flow, exit, ERROR, "Failed to add new flow");

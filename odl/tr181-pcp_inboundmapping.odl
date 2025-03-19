@@ -86,7 +86,6 @@
             }
 
             /**
-             * Not supported.
              * The external IPv4 or IPv6 Address that the PCP-controlled device will listen on for incoming packets to be forwarded to the PCP Client.
              * This is useful for refreshing an Inbound Mapping, especially after the PCP Server loses state.
              * If the PCP client does not know the external address, or does not have a preference, it MUST use an empty string.
@@ -98,7 +97,6 @@
             }
 
             /**
-             * Not supported.
              * The external port (or the first port of a range of external ports) that the PCP-controlled device will listen on for incoming packets.
              * Those inbound packets will be forwarded to InternalPort. If the PCP client does not know the external port, or does not have a preference, it MUST use 0.
              * This is useful for refreshing an Inbound Mapping, especially after the PCP Server loses state.

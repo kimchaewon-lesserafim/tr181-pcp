@@ -126,6 +126,8 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
     int32_t lifetime = 0;
     int port = 0;
     int protocol = 0;
+    int32_t suggested_port = amxd_object_get_value(int32_t, instance, "SuggestedExternalPort", NULL);
+    const char* suggested_address = object_da_string(instance, "SuggestedExternalIPAddress");
     const char* thirdparty_address = object_da_string(instance, "ThirdPartyAddress");
     const char* src_address = client_get_srcaddress(amxd_object_findf(instance, ".^.^.^.^"));
 
@@ -141,6 +143,8 @@ int append_map(UNUSED amxd_object_t* templ, amxd_object_t* instance, void* priv)
     amxc_var_add_key(uint32_t, subvar, "port", port);
     amxc_var_add_key(int32_t, subvar, "protocol", protocol);
     amxc_var_add_key(uint32_t, subvar, "lifetime", lifetime == -1 ? 0 : lifetime);
+    amxc_var_add_key(cstring_t, subvar, "suggested_address", suggested_address);
+    amxc_var_add_key(int32_t, subvar, "suggested_port", suggested_port);
     if(!string_empty(thirdparty_address)) {
         amxc_var_add_key(cstring_t, subvar, "thirdparty_address", thirdparty_address);
     }
