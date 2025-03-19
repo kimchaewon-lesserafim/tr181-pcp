@@ -43,7 +43,6 @@
             }
 
             /**
-             * Not supported.
              * Provides the PCP error code when Status is Error_PCPErrorCodeReceived.
              * Error code values are defined in [Section 7.4/RFC6887].
              * @version 1.0

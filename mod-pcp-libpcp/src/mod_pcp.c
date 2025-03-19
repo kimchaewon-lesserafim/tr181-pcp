@@ -327,6 +327,7 @@ static void flow_change_notify(pcp_flow_t* f, UNUSED struct sockaddr* src_addr, 
     amxc_var_add_key(cstring_t, &args, "client-id", s->client_id);
     amxc_var_add_key(cstring_t, &args, "map-id", amxc_htable_it_get_key(&m->it));
     amxc_var_add_key(cstring_t, &args, "status", state_of(e));
+    amxc_var_add_key(uint32_t, &args, "result-code", info->pcp_result_code);
     if(e == pcp_state_succeeded) {
         char ntop_buff[INET6_ADDRSTRLEN];
         inet_ntop(AF_INET6, &info->ext_ip, ntop_buff, sizeof(ntop_buff));

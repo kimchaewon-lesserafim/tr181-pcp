@@ -559,6 +559,7 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
     const char* mid = GET_CHAR(args, "map-id");
     const char* external_ip = GET_CHAR(args, "external-ip");
     uint32_t external_port = GET_UINT32(args, "external-port");
+    uint32_t result_code = GET_UINT32(args, "result-code");
     amxd_object_t* obj = NULL;
     pcpstatus_t status = to_pcpstatus(GET_CHAR(args, "status"));
     amxd_trans_t trans;
@@ -587,7 +588,8 @@ int inboundmapping_state_changed(UNUSED const char* function_name,
 
     amxd_trans_set_attr(&trans, amxd_tattr_change_ro, true);
     amxd_trans_select_object(&trans, obj);
-    amxd_trans_set_value(cstring_t, &trans, "Status", pcpstatus_to_str(status));
+    amxd_trans_set_value(uint32_t, &trans, "ErrorCode", result_code);
+    amxd_trans_set_value(cstring_t, &trans, "Status", result_code == 0 ? pcpstatus_to_str(status) : "Error_PCPErrorCodeReceived");
     if(status == SUCCESS) {
         // Convert IPv4-mapped-to-IPv6 to IPv4
         external_ipv4 = ipat_text_convert(external_ip, AF_INET, false);
