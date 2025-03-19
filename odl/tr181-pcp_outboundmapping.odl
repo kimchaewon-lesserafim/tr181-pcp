@@ -80,7 +80,7 @@
              * @version 1.0
              */
             %persistent string SuggestedExternalIPAddress = "" {
-                on action validate call check_maximum_length 45;
+                on action validate call is_valid_ip;
             }
 
             /**
@@ -90,7 +90,9 @@
              * If the PCP Client does not know the external port, or does not have a preference, it MUST use 0.
              * @version 1.0
              */
-            %persistent uint32 SuggestedExternalPort = 0;
+            %persistent uint32 SuggestedExternalPort = 0 {
+                on action validate call check_range { min = 0, max = 65535 };
+            }
 
             /**
              * Not supported.
@@ -99,7 +101,7 @@
              * @version 1.0
              */
             %persistent %key string RemoteHostIPAddress {
-                on action validate call check_maximum_length 45;
+                on action validate call is_valid_ip;
             }
 
             /**
@@ -108,7 +110,9 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with ProtocolNumber, ThirdPartyAddress, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent %key uint32 InternalPort;
+            %persistent %key uint32 InternalPort {
+                on action validate call check_range { min = 0, max = 65535 };
+            }
 
             /**
              * Not supported.
@@ -116,7 +120,9 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ProtocolNumber, ThirdPartyAddress, RemoteHostIPAddress) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent %key uint32 RemotePort;
+            %persistent %key uint32 RemotePort {
+                on action validate call check_range { min = 0, max = 65535 };
+            }
 
             /**
              * Not supported.
@@ -125,7 +131,10 @@
              * If the value isn't assigned by the Controller on creation, the Agent MUST choose an initial value that (together with InternalPort, ThirdPartyAddress, RemoteHostIPAddress, RemotePort) doesn't conflict with any existing entries.
              * @version 1.0
              */
-            %persistent %key int32 ProtocolNumber;
+            %persistent %key int32 ProtocolNumber {
+                on action validate call check_range { min = -1, max = 255 };
+                userflags %usersetting;
+            }
 
             /**
              * Not supported.
@@ -136,7 +145,7 @@
              * @version 1.0
              */
             %persistent %key string ThirdPartyAddress {
-                on action validate call check_maximum_length 45;
+                on action validate call is_valid_ip;
             }
 
             /**

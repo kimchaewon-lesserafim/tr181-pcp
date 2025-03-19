@@ -91,7 +91,7 @@
              * @version 1.0
              */
             %persistent string SuggestedExternalIPAddress = "" {
-                on action validate call check_maximum_length 45;
+                on action validate call is_valid_ip;
                 userflags %upc;
             }
 
@@ -103,6 +103,7 @@
              * @version 1.0
              */
             %persistent uint32 SuggestedExternalPort = 0 {
+                on action validate call check_range { min = 0, max = 65535 };
                 userflags %usersetting;
             }
 
@@ -116,6 +117,7 @@
              * @version 1.0
              */
             %persistent uint32 SuggestedExternalPortEndRange = 0 {
+                on action validate call check_range { min = 0, max = 65535 };
                 userflags %upc;
             }
 
@@ -125,6 +127,7 @@
              * @version 1.0
              */
             %persistent uint32 InternalPort = 0 {
+                on action validate call check_range { min = 0, max = 65535 };
                 userflags %usersetting;
             }
 
@@ -147,7 +150,7 @@
              * @version 1.0
              */
             %persistent string ThirdPartyAddress = "" {
-                on action validate call check_maximum_length 45;
+                on action validate call is_valid_ip;
                 userflags %usersetting;
             }
 
@@ -205,7 +208,7 @@
                  * @version 1.0
                  */
                 %persistent string RemoteHostIPAddress = "" {
-                    on action validate call check_maximum_length 45;
+                    on action validate call is_valid_ip;
                 }
 
                 /**
@@ -219,7 +222,9 @@
                  * The value 0 indicates all ports.
                  * @version 1.0
                  */
-                %persistent uint32 RemotePort = 0;
+                %persistent uint32 RemotePort = 0 {
+                    on action validate call check_range { min = 0, max = 65535 };
+                }
 
                 /**
                  * Not supported.
@@ -228,7 +233,9 @@
                  * A value of zero (0) indicates that no remote port range is specified, i.e. that the range consists only of RemotePort.
                  * @version 1.0
                  */
-                %persistent uint32 RemotePortEndRange = 0;
+                %persistent uint32 RemotePortEndRange = 0 {
+                    on action validate call check_range { min = 0, max = 65535 };
+                }
             }
         }
     }
