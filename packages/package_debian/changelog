@@ -1,3 +1,9 @@
+tr181-pcp (0.11.0) unstable; urgency=medium
+
+  * - Replace X_PRPL-COM by X_PRPLWARE-COM
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 21 Mar 2025 14:17:36 +0000
+
 tr181-pcp (0.10.13) unstable; urgency=medium
 
   * Port forwarding rules are NOT persistent after reboot and after upgrade
