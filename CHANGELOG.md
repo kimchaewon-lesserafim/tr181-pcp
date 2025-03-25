@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v1.0.1 - 2025-03-25(15:33:45 +0000)
+
+### Other
+
+- [Port Forwarding][Random] Map Requests were not sent after booting
+
 ## Release v1.0.0 - 2025-03-25(13:00:52 +0000)
 
 ### Other
