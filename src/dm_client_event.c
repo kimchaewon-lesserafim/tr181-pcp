@@ -163,7 +163,7 @@ static bool enable_2_client(client_t* pcp_cfg) {
 
     SAH_TRACEZ_INFO(ME, "Create Netmodel luckyAddrAddress query for [%s]", interface);
 
-    pcp_cfg->addr_query = netmodel_openQuery_luckyAddrAddress(interface, "PCP", "ipv6 && global", netmodel_traverse_down, addr_query_cb, (void*) pcp_cfg);
+    pcp_cfg->addr_query = netmodel_openQuery_luckyAddrAddress(interface, "PCP", "ipv6 && global && !tentative", netmodel_traverse_down, addr_query_cb, (void*) pcp_cfg);
     when_null_trace(pcp_cfg->addr_query, exit, ERROR, "Failed to open getAddr query");
 
     rv = true;
