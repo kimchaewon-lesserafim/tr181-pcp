@@ -714,3 +714,89 @@ void test_inmap_expired_endtime(UNUSED void** state) {
 
     amxd_trans_clean(&trans);
 }
+
+void test_ipv6_change(UNUSED void** state) {
+    // IPv6 GUA is removed
+    change_ipv6("ip-wan", "");
+    expect_ut_remove_map("server-2", "dummy");
+    expect_ut_remove_server("server-2");
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Error");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Disabled");
+
+    // New IPv6 GUA is set
+    change_ipv6("ip-wan", "2a02::5");
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", "2a02::5", 9, 17, 5, "", 0, "192.168.1.1", NULL);
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Enabled");
+
+    // New IPv6 GUA is set
+    change_ipv6("ip-wan", "2a02::1");
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Enabled");
+}
+
+void test_netdevname_change(UNUSED void** state) {
+    // Netdevename changed from eth0 to empty
+    change_netdevname("ip-wan", "");
+    expect_ut_remove_map("server-2", "dummy");
+    expect_ut_remove_server("server-2");
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Error");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Disabled");
+
+    // Netdevename changed from empty to eth5
+    change_netdevname("ip-wan", "eth5");
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", "2a02::1", 9, 17, 5, "", 0, "192.168.1.1", NULL);
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Enabled");
+
+    // Netdevename changed from eth5 to eth0
+    change_netdevname("ip-wan", "eth0");
+    expect_ut_remove_map("server-2", "dummy");
+    expect_ut_remove_server("server-2");
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", "2a02::1", 9, 17, 5, "", 0, "192.168.1.1", NULL);
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Enabled");
+}
+
+void test_dhcpoption_change(UNUSED void** state) {
+    // DHCPv6 AFTR_NAME changed to empty
+    change_dhcp_option("ip-wan", "");
+    expect_ut_remove_map("server-2", "dummy");
+    expect_ut_remove_server("server-2");
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Error");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "ServerNameOrAddress", "");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "ServerAddressInUse", "");
+
+    // DHCPv6 AFTR_NAME changed
+    change_dhcp_option("ip-wan", "aftr.anotherexample.com");
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200f", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", "2a02::1", 9, 17, 5, "", 0, "192.168.1.1", NULL);
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "ServerNameOrAddress", "aftr.anotherexample.com");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "ServerAddressInUse", "2a00:1450:4007:816::200f");
+
+    // DHCPv6 AFTR_NAME changed
+    change_dhcp_option("ip-wan", "aftr.example.com");
+    expect_ut_remove_map("server-2", "dummy");
+    expect_ut_remove_server("server-2");
+    expect_ut_add_server("client-1", "server-2", "2a00:1450:4007:816::200e", 5351, NULL);
+    expect_ut_add_map("server-2", "dummy", "2a02::1", 9, 17, 5, "", 0, "192.168.1.1", NULL);
+    handle_events();
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "Status", "Enabled");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "ServerNameOrAddress", "aftr.example.com");
+    amxut_dm_param_equals(cstring_t, "PCP.Client.client-1.Server.server-2.", "ServerAddressInUse", "2a00:1450:4007:816::200e");
+}

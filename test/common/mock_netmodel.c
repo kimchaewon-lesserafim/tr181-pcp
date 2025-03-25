@@ -277,7 +277,7 @@ void change_netdevname(const char* tr181_interface, const char* netdevname) {
         const char* netmodel_intf_name = GET_CHAR(var, "netmodel_intf_name");
         if((strcmp(netmodel_intf_name, tr181_interface) != 0) ||
            (strcmp(class, "getFirstParameter") != 0) ||
-           (strcmp(flag, "netdev-up") != 0) ||
+           (strcmp(flag, "netdev-bound") != 0) ||
            (strcmp(name, "NetDevName") != 0)) {
             continue;
         }
@@ -314,7 +314,7 @@ void change_ipv6(const char* tr181_interface, const char* ip) {
         const char* netmodel_intf_name = GET_CHAR(var, "netmodel_intf_name");
         if((strcmp(netmodel_intf_name, tr181_interface) != 0) ||
            (strcmp(class, "luckyAddrAddress") != 0) ||
-           (strcmp(flag, "ipv6 && global") != 0)) {
+           (strcmp(flag, "ipv6 && global && !tentative") != 0)) {
             continue;
         }
         query = var;
@@ -334,7 +334,7 @@ void change_ipv6(const char* tr181_interface, const char* ip) {
     amxc_string_clean(&path);
 }
 
-void change_dhcp_option(const char* tr181_interface, const char* dnsservers) {
+void change_dhcp_option(const char* tr181_interface, const char* option) {
     amxc_var_t sig_data;
     amxc_var_t* data = NULL;
     amxc_var_t* query = NULL;
@@ -350,8 +350,8 @@ void change_dhcp_option(const char* tr181_interface, const char* dnsservers) {
         const char* netmodel_intf_name = GET_CHAR(var, "netmodel_intf_name");
         if((strcmp(netmodel_intf_name, tr181_interface) != 0) ||
            (strcmp(class, "getDHCPOption") != 0) ||
-           (strcmp(type, "req") != 0) ||
-           (tag != 6)) {
+           (strcmp(type, "req6") != 0) ||
+           (tag != 64)) {
             continue;
         }
         query = var;
@@ -364,12 +364,8 @@ void change_dhcp_option(const char* tr181_interface, const char* dnsservers) {
     amxc_var_init(&sig_data);
     amxc_var_set_type(&sig_data, AMXC_VAR_ID_HTABLE);
     data = amxc_var_add_new_key(&sig_data, "Result");
-
-    amxc_var_set(cstring_t, data, dnsservers);
-    amxc_var_cast(data, AMXC_VAR_ID_LIST);
-
+    amxc_var_set(cstring_t, data, option);
     amxd_object_send_signal(query_obj, "query", &sig_data, true);
-
     amxc_var_clean(&sig_data);
     amxc_string_clean(&path);
 }

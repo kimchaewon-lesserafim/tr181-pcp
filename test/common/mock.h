@@ -79,7 +79,7 @@ amxd_dm_t* unit_tests_dm(void);
 
 void change_netdevname(const char* tr181_interface, const char* netdevname);
 void change_ipv6(const char* tr181_interface, const char* ip);
-void change_dhcp_option(const char* tr181_interface, const char* dnsservers);
+void change_dhcp_option(const char* tr181_interface, const char* option);
 void change_dnsservers(const char* tr181_interface, const char* dnsservers);
 
 int pinhole_equal_check(const LargestIntegralType value, const LargestIntegralType check_value_data);

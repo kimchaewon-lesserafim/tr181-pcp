@@ -78,8 +78,18 @@ void ares_getaddrinfo(ares_channel channel,
                       void* arg) {
     struct ares_addrinfo* result = NULL;
     struct ares_addrinfo_node* nodes[] = {NULL, NULL};
+    const char* ipv4 = NULL;
+    const char* ipv6 = NULL;
     assert_non_null(channel);
-    assert_string_equal(name, "aftr.example.com");
+    if(strcmp(name, "aftr.example.com") == 0) {
+        ipv4 = "216.58.201.238";
+        ipv6 = "2a00:1450:4007:816::200e";
+    } else if(strcmp(name, "aftr.anotherexample.com") == 0) {
+        ipv4 = "216.58.201.239";
+        ipv6 = "2a00:1450:4007:816::200f";
+    } else {
+        assert_int_equal(1, 2);
+    }
 
     result = calloc(1, sizeof(struct ares_addrinfo));
     nodes[0] = calloc(1, sizeof(struct ares_addrinfo_node));
@@ -91,14 +101,14 @@ void ares_getaddrinfo(ares_channel channel,
     nodes[0]->ai_ttl = 22;
     nodes[0]->ai_addr = calloc(1, sizeof(struct sockaddr_storage));
     assert_non_null(nodes[0]->ai_addr);
-    inet_pton(AF_INET, "216.58.201.238", &((struct sockaddr_in*) nodes[0]->ai_addr)->sin_addr);
+    inet_pton(AF_INET, ipv4, &((struct sockaddr_in*) nodes[0]->ai_addr)->sin_addr);
     nodes[0]->ai_next = nodes[1];
 
     nodes[1]->ai_family = AF_INET6;
     nodes[1]->ai_ttl = 22;
     nodes[1]->ai_addr = calloc(1, sizeof(struct sockaddr_storage));
     assert_non_null(nodes[1]->ai_addr);
-    inet_pton(AF_INET6, "2a00:1450:4007:816::200e", &((struct sockaddr_in6*) nodes[1]->ai_addr)->sin6_addr);
+    inet_pton(AF_INET6, ipv6, &((struct sockaddr_in6*) nodes[1]->ai_addr)->sin6_addr);
 
     result->nodes = nodes[0];
 
