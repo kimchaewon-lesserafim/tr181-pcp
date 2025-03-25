@@ -1,3 +1,10 @@
+tr181-pcp (1.0.0) unstable; urgency=medium
+
+  * [tr181-pcp] implement not supported InboundMapping parameters
+  * [Port Forwarding][Random] Map Requests were not sent after booting
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 25 Mar 2025 13:00:52 +0000
+
 tr181-pcp (0.11.0) unstable; urgency=medium
 
   * - Replace X_PRPL-COM by X_PRPLWARE-COM

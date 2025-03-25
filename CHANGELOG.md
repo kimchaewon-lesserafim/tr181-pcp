@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v1.0.0 - 2025-03-25(13:00:52 +0000)
+
+### Other
+
+- [tr181-pcp] implement not supported InboundMapping parameters
+- [Port Forwarding][Random] Map Requests were not sent after booting
+
 ## Release v0.11.0 - 2025-03-21(14:17:36 +0000)
 
 ### Other
