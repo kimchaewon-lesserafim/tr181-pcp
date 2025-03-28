@@ -1,3 +1,9 @@
+tr181-pcp (1.1.0) unstable; urgency=medium
+
+  * Load apparmor module
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 28 Mar 2025 10:24:26 +0000
+
 tr181-pcp (1.0.1) unstable; urgency=medium
 
   * [Port Forwarding][Random] Map Requests were not sent after booting

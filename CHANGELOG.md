@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v1.1.0 - 2025-03-28(10:24:25 +0000)
+
+### Other
+
+- Load apparmor module
+
 ## Release v1.0.1 - 2025-03-25(15:33:45 +0000)
 
 ### Other
