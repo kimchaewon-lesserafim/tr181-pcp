@@ -83,7 +83,7 @@
 #include "dm_pcp.h"
 #include "pcp.h"
 
-#define PREFIX "X_PRPL-COM_"
+#define PREFIX "X_TEST-COM_"
 
 static amxd_dm_t* g_dm = NULL;
 static amxo_parser_t* g_parser = NULL;
@@ -103,7 +103,7 @@ void pcp_unit_test_setup(amxd_dm_t** dm, amxo_parser_t** parser, const char* odl
         "    ];"
         "    modules.mod-pcp = \"" MOD_PCP "\";"
         "    modules.mod-firewall = \"../common/modules/mod-fw-dummy.so\";"
-        "    prefix_ = \"" PREFIX "\";"
+        "    global_vendor_prefix_ = \"" PREFIX "\";"
         "}"
         "include \"tr181-pcp_definition.odl\";"
         "%define {"
