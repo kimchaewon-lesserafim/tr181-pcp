@@ -134,7 +134,7 @@ void ares_process_fd(UNUSED ares_channel channel,
 }
 
 int ares_init_options(UNUSED ares_channel* channelptr,
-                      UNUSED struct ares_options* options,
+                      UNUSED const struct ares_options* options,
                       UNUSED int optmask) {
     *channelptr = calloc(1, 1); // alloc something for Valgrind to track open/close
     assert_non_null(*channelptr);
