@@ -1,0 +1,13 @@
+{
+    "Device.PCP.Client.*.Server.": {
+        "Order": 1,
+        "Param": "r--n"
+    },
+    "Device.PCP.Client.*.Server.*.InboundMapping.": {
+        "Order": 2,
+        "Param": "rw-n",
+        "Obj": "rw-n",
+        "InstantiatedObj": "rw-n",
+        "CommandEvent": "rwxn"
+    }
+}
