@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v1.1.2 - 2025-07-24(11:09:47 +0000)
+
+### Other
+
+- [ACL][Mainline] Admin cannot access to Device.PCP missing config in webui.json
+
 ## Release v1.1.1 - 2025-05-23(15:02:02 +0000)
 
 ### Other

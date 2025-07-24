@@ -1,3 +1,9 @@
+tr181-pcp (1.1.2) unstable; urgency=medium
+
+  * [ACL][Mainline] Admin cannot access to Device.PCP missing config in webui.json
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 24 Jul 2025 11:09:47 +0000
+
 tr181-pcp (1.1.1) unstable; urgency=medium
 
   * [Plugin shutdown] Plugins Accessing Already-Stopped Dependencies
